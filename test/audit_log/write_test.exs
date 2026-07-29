@@ -1,8 +1,8 @@
-defmodule EctoAuditEvents.WriteTest do
-  use EctoAuditEvents.Test.DataCase, async: true
+defmodule AuditLog.WriteTest do
+  use AuditLog.Test.DataCase, async: true
 
-  alias EctoAuditEvents.{Actor, Context, Event, Subject}
-  alias EctoAuditEvents.Test.DomainRecord
+  alias AuditLog.{Actor, Context, Event, Subject}
+  alias AuditLog.Test.DomainRecord
 
   @version_at ~U[2026-07-27 12:34:56.123456Z]
 
@@ -18,7 +18,7 @@ defmodule EctoAuditEvents.WriteTest do
     subject = Subject.new!("shareholder", 7, version_at: @version_at)
 
     assert {:ok, event} =
-             EctoAuditEvents.record(
+             AuditLog.record(
                Repo,
                context,
                "shareholder.address_corrected",
@@ -54,7 +54,7 @@ defmodule EctoAuditEvents.WriteTest do
 
   test "whitespace-only reason becomes nil" do
     event =
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         context(),
         "shareholder.reviewed",
@@ -67,7 +67,7 @@ defmodule EctoAuditEvents.WriteTest do
 
   test "prefix is forwarded to the repository insert" do
     event =
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         context(),
         "shareholder.reviewed",
@@ -83,7 +83,7 @@ defmodule EctoAuditEvents.WriteTest do
     id = Ecto.UUID.generate()
 
     event =
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         context(),
         "shareholder.reviewed",
@@ -94,7 +94,7 @@ defmodule EctoAuditEvents.WriteTest do
     assert event.id == id
 
     assert_raise Ecto.ConstraintError, fn ->
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         context(),
         "shareholder.reviewed_again",
@@ -106,7 +106,7 @@ defmodule EctoAuditEvents.WriteTest do
 
   test "invalid structural options fail before PostgreSQL" do
     assert_raise ArgumentError, ~r/metadata must be a JSON object/, fn ->
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         context(),
         "shareholder.reviewed",
@@ -116,7 +116,7 @@ defmodule EctoAuditEvents.WriteTest do
     end
 
     assert_raise ArgumentError, ~r/id must be a valid UUID/, fn ->
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         context(),
         "shareholder.reviewed",
@@ -126,7 +126,7 @@ defmodule EctoAuditEvents.WriteTest do
     end
 
     assert_raise ArgumentError, fn ->
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         context(),
         "shareholder.reviewed",
@@ -136,7 +136,7 @@ defmodule EctoAuditEvents.WriteTest do
     end
 
     assert_raise ArgumentError, fn ->
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         context(),
         "shareholder.reviewed",
@@ -148,7 +148,7 @@ defmodule EctoAuditEvents.WriteTest do
 
   test "blank actions return normal changeset errors" do
     assert {:error, changeset} =
-             EctoAuditEvents.record(Repo, context(), " ", subject())
+             AuditLog.record(Repo, context(), " ", subject())
 
     assert {_message, _opts} = changeset.errors[:action]
   end
@@ -162,7 +162,7 @@ defmodule EctoAuditEvents.WriteTest do
                  |> Repo.insert!()
 
                event =
-                 EctoAuditEvents.record!(
+                 AuditLog.record!(
                    Repo,
                    context(),
                    "domain_record.created",
@@ -184,7 +184,7 @@ defmodule EctoAuditEvents.WriteTest do
                  |> DomainRecord.changeset(%{name: "Rollback"})
                  |> Repo.insert!()
 
-               EctoAuditEvents.record!(
+               AuditLog.record!(
                  Repo,
                  context(),
                  "domain_record.created",
@@ -205,7 +205,7 @@ defmodule EctoAuditEvents.WriteTest do
         |> DomainRecord.changeset(%{name: "Invalid event"})
         |> Repo.insert!()
 
-        EctoAuditEvents.record!(Repo, context(), " ", subject())
+        AuditLog.record!(Repo, context(), " ", subject())
       end)
     end
 
@@ -216,8 +216,8 @@ defmodule EctoAuditEvents.WriteTest do
     {:ok, [first, second]} =
       Repo.transaction(fn ->
         [
-          EctoAuditEvents.record!(Repo, context(), "record.first", subject()),
-          EctoAuditEvents.record!(Repo, context(), "record.second", subject())
+          AuditLog.record!(Repo, context(), "record.first", subject()),
+          AuditLog.record!(Repo, context(), "record.second", subject())
         ]
       end)
 
@@ -232,7 +232,7 @@ defmodule EctoAuditEvents.WriteTest do
       Context.new(second_actor, correlation_id: first_context.correlation_id)
 
     first =
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         first_context,
         "shareholder.requested",
@@ -240,7 +240,7 @@ defmodule EctoAuditEvents.WriteTest do
       )
 
     second =
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         second_context,
         "document.generated",

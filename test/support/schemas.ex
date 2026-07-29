@@ -1,4 +1,4 @@
-defmodule EctoAuditEvents.Test.IntegerSchema do
+defmodule AuditLog.Test.IntegerSchema do
   use Ecto.Schema
 
   schema "integer_subjects" do
@@ -7,7 +7,7 @@ defmodule EctoAuditEvents.Test.IntegerSchema do
   end
 end
 
-defmodule EctoAuditEvents.Test.UUIDSchema do
+defmodule AuditLog.Test.UUIDSchema do
   use Ecto.Schema
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -16,7 +16,7 @@ defmodule EctoAuditEvents.Test.UUIDSchema do
   end
 end
 
-defmodule EctoAuditEvents.Test.StringSchema do
+defmodule AuditLog.Test.StringSchema do
   use Ecto.Schema
 
   @primary_key {:id, :string, autogenerate: false}
@@ -25,7 +25,7 @@ defmodule EctoAuditEvents.Test.StringSchema do
   end
 end
 
-defmodule EctoAuditEvents.Test.NoPrimaryKeySchema do
+defmodule AuditLog.Test.NoPrimaryKeySchema do
   use Ecto.Schema
 
   @primary_key false
@@ -34,7 +34,7 @@ defmodule EctoAuditEvents.Test.NoPrimaryKeySchema do
   end
 end
 
-defmodule EctoAuditEvents.Test.CompositeSchema do
+defmodule AuditLog.Test.CompositeSchema do
   use Ecto.Schema
 
   @primary_key false

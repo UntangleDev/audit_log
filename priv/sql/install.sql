@@ -28,23 +28,23 @@ CREATE TABLE __TABLE__ (
     CHECK (jsonb_typeof(metadata) = 'object')
 );
 
--- ecto_audit_events:split
+-- audit_log:split
 CREATE INDEX __SUBJECT_INDEX__
   ON __TABLE__ (subject_type, subject_id, occurred_at DESC, id DESC);
 
--- ecto_audit_events:split
+-- audit_log:split
 CREATE INDEX __CORRELATION_INDEX__
   ON __TABLE__ (correlation_id, occurred_at ASC, id ASC);
 
--- ecto_audit_events:split
+-- audit_log:split
 CREATE INDEX __ACTOR_INDEX__
   ON __TABLE__ (actor_type, actor_id, occurred_at DESC, id DESC);
 
--- ecto_audit_events:split
+-- audit_log:split
 CREATE INDEX __TIMELINE_INDEX__
   ON __TABLE__ (occurred_at DESC, id DESC);
 
--- ecto_audit_events:split
+-- audit_log:split
 CREATE FUNCTION __FUNCTION__()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -57,12 +57,12 @@ BEGIN
 END
 $function$;
 
--- ecto_audit_events:split
-CREATE TRIGGER ecto_audit_events_prevent_mutation
+-- audit_log:split
+CREATE TRIGGER audit_log_prevent_mutation
   BEFORE UPDATE OR DELETE ON __TABLE__
   FOR EACH ROW
   EXECUTE FUNCTION __FUNCTION__();
 
--- ecto_audit_events:split
+-- audit_log:split
 ALTER TABLE __TABLE__
-  ENABLE ALWAYS TRIGGER ecto_audit_events_prevent_mutation;
+  ENABLE ALWAYS TRIGGER audit_log_prevent_mutation;

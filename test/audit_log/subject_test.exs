@@ -1,9 +1,9 @@
-defmodule EctoAuditEvents.SubjectTest do
+defmodule AuditLog.SubjectTest do
   use ExUnit.Case, async: true
 
-  alias EctoAuditEvents.Subject
+  alias AuditLog.Subject
 
-  alias EctoAuditEvents.Test.{
+  alias AuditLog.Test.{
     CompositeSchema,
     IntegerSchema,
     NoPrimaryKeySchema,

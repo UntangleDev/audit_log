@@ -1,8 +1,8 @@
-defmodule EctoAuditEvents.TemporalContractTest do
-  use EctoAuditEvents.Test.DataCase, async: true
+defmodule AuditLog.TemporalContractTest do
+  use AuditLog.Test.DataCase, async: true
 
-  alias EctoAuditEvents.{Actor, Context, Subject}
-  alias EctoAuditEvents.Test.IntegerSchema
+  alias AuditLog.{Actor, Context, Subject}
+  alias AuditLog.Test.IntegerSchema
 
   @inserted_at ~U[2026-07-27 10:00:00.000001Z]
   @updated_at ~U[2026-07-27 11:00:00.000002Z]
@@ -28,7 +28,7 @@ defmodule EctoAuditEvents.TemporalContractTest do
       |> Subject.from_schema!()
 
     event =
-      EctoAuditEvents.record!(
+      AuditLog.record!(
         Repo,
         Context.new(Actor.new!("user", 1)),
         "record.updated",

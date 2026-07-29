@@ -1,22 +1,29 @@
-defmodule Mix.Tasks.EctoAuditEvents.Gen.Migration do
+defmodule Mix.Tasks.AuditLog.Gen.Migration do
   use Mix.Task
 
   alias Mix.Tasks.Ecto.Gen.Migration, as: GenMigration
 
-  @shortdoc "Generates the migration that installs EctoAuditEvents"
+  @shortdoc "Generates an AuditLog installation migration"
 
   @moduledoc """
-  Generates a reversible Ecto migration in the selected repository:
+  Generates a reversible Ecto migration that installs AuditLog:
 
-      mix ecto_audit_events.gen.migration
-      mix ecto_audit_events.gen.migration -r MyApp.Repo
+      mix audit_log.gen.migration
+      mix audit_log.gen.migration -r MyApp.Repo
+
+  Options are passed to `mix ecto.gen.migration`. For example, use
+  `--migrations-path` to select a custom directory.
+
+  The generated migration calls `AuditLog.Migration.up/1` and
+  `AuditLog.Migration.down/1`. Edit those calls to add a PostgreSQL schema
+  prefix when needed.
   """
 
   @impl Mix.Task
   def run(ecto_args) do
     paths =
       GenMigration.run([
-        "install_ecto_audit_events"
+        "install_audit_log"
         | ecto_args
       ])
 
@@ -29,11 +36,11 @@ defmodule Mix.Tasks.EctoAuditEvents.Gen.Migration do
     body =
       [
         "  def up do",
-        "    EctoAuditEvents.Migration.up()",
+        "    AuditLog.Migration.up()",
         "  end",
         "",
         "  def down do",
-        "    EctoAuditEvents.Migration.down()",
+        "    AuditLog.Migration.down()",
         "  end"
       ]
       |> Enum.join("\n")

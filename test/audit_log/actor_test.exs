@@ -1,7 +1,7 @@
-defmodule EctoAuditEvents.ActorTest do
+defmodule AuditLog.ActorTest do
   use ExUnit.Case, async: true
 
-  alias EctoAuditEvents.Actor
+  alias AuditLog.Actor
 
   test "normalises string and integer fields" do
     assert Actor.new!(" user ", 42, label: " Ada ") ==

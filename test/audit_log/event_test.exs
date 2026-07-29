@@ -1,7 +1,7 @@
-defmodule EctoAuditEvents.EventTest do
+defmodule AuditLog.EventTest do
   use ExUnit.Case, async: true
 
-  alias EctoAuditEvents.Event
+  alias AuditLog.Event
 
   test "changeset validates every database-enforced string invariant" do
     attrs = %{

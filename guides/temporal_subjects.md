@@ -1,16 +1,18 @@
 # Temporal subjects
 
-A temporal-table library stores database row states over system time.
-`EctoAuditEvents` stores the actor and intent behind a business action. Keep
-those facts separate and link an event to one exact row version.
+A temporal-table library stores database row states over system time. AuditLog
+stores the actor and intent behind a business action. Keep those facts separate
+and link an event to one exact row version.
 
-`EctoAuditEvents` uses structural matching and has no compile-time dependency on
-a temporal-table package.
+AuditLog has no compile-time dependency on a temporal-table package. A
+compatible Ecto schema has a `sys_period` field whose loaded value matches
+`%{from: %DateTime{}}`. `AuditLog.Subject.from_schema!/2` copies that `from`
+boundary into the event's `subject_version_at`.
 
 ## Insert
 
-Build the subject from the struct returned by the repository write. The temporal
-schema should mark `sys_period` as `read_after_writes`, so the returned struct
+Build the subject from the struct returned by the repository write. The
+temporal integration must load `sys_period` after writes so the returned struct
 contains the new version's lower boundary.
 
 ```elixir
@@ -21,11 +23,11 @@ Repo.transaction(fn ->
     |> Repo.insert!()
 
   subject =
-    EctoAuditEvents.Subject.from_schema!(shareholder,
+    AuditLog.Subject.from_schema!(shareholder,
       type: "shareholder"
     )
 
-  EctoAuditEvents.record!(
+  AuditLog.record!(
     Repo,
     context,
     "shareholder.created",
@@ -48,11 +50,11 @@ Repo.transaction(fn ->
     |> Repo.update!()
 
   subject =
-    EctoAuditEvents.Subject.from_schema!(shareholder,
+    AuditLog.Subject.from_schema!(shareholder,
       type: "shareholder"
     )
 
-  EctoAuditEvents.record!(
+  AuditLog.record!(
     Repo,
     context,
     "shareholder.address_corrected",
@@ -66,19 +68,20 @@ end)
 
 ## Delete
 
-Build the subject from the deleted struct. It retains the outgoing version's
-lower boundary, which now identifies the row in history:
+Build the subject from the deleted struct. With a compatible temporal
+integration, it retains the outgoing version's lower boundary, which identifies
+the row in history:
 
 ```elixir
 Repo.transaction(fn ->
   shareholder = Repo.delete!(shareholder)
 
   subject =
-    EctoAuditEvents.Subject.from_schema!(shareholder,
+    AuditLog.Subject.from_schema!(shareholder,
       type: "shareholder"
     )
 
-  EctoAuditEvents.record!(
+  AuditLog.record!(
     Repo,
     context,
     "shareholder.deleted",
@@ -92,12 +95,12 @@ end)
 
 ## Load the exact version
 
-Audit IDs are stored as text. Cast the ID through the application's schema
+Subject IDs are stored as text. Cast the ID through the application's schema
 before querying the temporal history:
 
 ```elixir
 shareholder_id =
-  EctoAuditEvents.Subject.cast_id!(
+  AuditLog.Subject.cast_id!(
     Shareholder,
     event.subject_id
   )
@@ -118,13 +121,11 @@ does not make them interchangeable:
 
 - An update boundary resolves to the post-change version.
 - A deleted row's outgoing boundary resolves to its history version.
-- A temporal implementation may move a lock-contended boundary forward to
-  preserve non-overlapping periods.
 - `transaction_timestamp()` records transaction start, not commit.
 
 Half-open temporal periods mean that looking up a deleted row at the audit
-event's occurrence time can return no row or the wrong row. Always use
-`event.subject_version_at`.
+event's occurrence time can return no row or the wrong row. When the event has
+a version boundary, use `event.subject_version_at`.
 
 Record one event per affected subject when a business action changes several
 records. Give the events one correlation ID. This version deliberately has no

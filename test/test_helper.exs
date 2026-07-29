@@ -1,11 +1,11 @@
 ExUnit.start()
 
-alias EctoAuditEvents.{Migration, Test.Repo}
+alias AuditLog.{Migration, Test.Repo}
 
 {:ok, _pid} = Repo.start_link()
 
 Ecto.Adapters.SQL.query!(Repo, "DROP TABLE IF EXISTS audit_events")
-Ecto.Adapters.SQL.query!(Repo, "DROP FUNCTION IF EXISTS ecto_audit_events_prevent_mutation()")
+Ecto.Adapters.SQL.query!(Repo, "DROP FUNCTION IF EXISTS audit_log_prevent_mutation()")
 Ecto.Adapters.SQL.query!(Repo, "DROP TABLE IF EXISTS domain_records")
 Ecto.Adapters.SQL.query!(Repo, "DROP SCHEMA IF EXISTS audit_tenant CASCADE")
 Ecto.Adapters.SQL.query!(Repo, "CREATE SCHEMA audit_tenant")

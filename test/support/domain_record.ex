@@ -1,4 +1,4 @@
-defmodule EctoAuditEvents.Test.DomainRecord do
+defmodule AuditLog.Test.DomainRecord do
   use Ecto.Schema
 
   import Ecto.Changeset

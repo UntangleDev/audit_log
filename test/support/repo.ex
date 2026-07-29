@@ -1,5 +1,5 @@
-defmodule EctoAuditEvents.Test.Repo do
+defmodule AuditLog.Test.Repo do
   use Ecto.Repo,
-    otp_app: :ecto_audit_events,
+    otp_app: :audit_log,
     adapter: Ecto.Adapters.Postgres
 end

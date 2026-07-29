@@ -1,8 +1,8 @@
-defmodule EctoAuditEvents.AppendOnlyTest do
-  use EctoAuditEvents.Test.DataCase, async: false
+defmodule AuditLog.AppendOnlyTest do
+  use AuditLog.Test.DataCase, async: false
 
+  alias AuditLog.{Actor, Context, Subject}
   alias Ecto.Adapters.SQL
-  alias EctoAuditEvents.{Actor, Context, Subject}
 
   test "direct UPDATE is rejected with SQLSTATE 55000" do
     event = insert_event!()
@@ -64,7 +64,7 @@ defmodule EctoAuditEvents.AppendOnlyTest do
         SELECT tgenabled::text
           FROM pg_trigger
          WHERE tgrelid = 'audit_events'::regclass
-           AND tgname = 'ecto_audit_events_prevent_mutation'
+           AND tgname = 'audit_log_prevent_mutation'
         """
       )
   end
@@ -111,7 +111,7 @@ defmodule EctoAuditEvents.AppendOnlyTest do
   end
 
   defp insert_event! do
-    EctoAuditEvents.record!(
+    AuditLog.record!(
       Repo,
       Context.new(Actor.new!("user", 1)),
       "record.created",

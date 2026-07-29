@@ -1,15 +1,20 @@
-defmodule EctoAuditEvents.Query do
+defmodule AuditLog.Query do
   @moduledoc """
   Composable Ecto queries for audit timelines.
 
   Every helper returns an `%Ecto.Query{}` and uses `occurred_at, id` for a
   deterministic display order. UUID order is only a tie-breaker; it does not
   imply causality.
+
+  All helpers accept:
+
+    * `:order` - `:desc` by default, or `:asc`
+    * `:prefix` - optional PostgreSQL schema prefix
   """
 
   import Ecto.Query
 
-  alias EctoAuditEvents.{Actor, Event, Subject, Value}
+  alias AuditLog.{Actor, Event, Subject, Value}
 
   @doc "Returns the complete event timeline."
   @spec all(keyword()) :: Ecto.Query.t()
@@ -24,7 +29,11 @@ defmodule EctoAuditEvents.Query do
     with_prefix(query, prefix)
   end
 
-  @doc "Filters the timeline to one subject."
+  @doc """
+  Filters the timeline to one subject.
+
+  The filter includes both subject type and ID.
+  """
   @spec for_subject(Subject.t(), keyword()) :: Ecto.Query.t()
   def for_subject(subject, opts \\ [])
 
@@ -32,14 +41,22 @@ defmodule EctoAuditEvents.Query do
     subject_filter(subject.type, subject.id, opts)
   end
 
-  @doc "Filters the timeline to an explicit subject type and identifier."
+  @doc """
+  Filters the timeline to an explicit subject type and identifier.
+
+  The type and ID are normalized in the same way as `AuditLog.Subject.new!/3`.
+  """
   @spec for_subject(String.Chars.t(), String.Chars.t(), keyword()) :: Ecto.Query.t()
   def for_subject(type, id, opts) when is_list(opts) do
     subject = Subject.new!(type, id)
     subject_filter(subject.type, subject.id, opts)
   end
 
-  @doc "Filters the timeline to one actor."
+  @doc """
+  Filters the timeline to one actor.
+
+  The filter includes both actor type and ID.
+  """
   @spec for_actor(Actor.t(), keyword()) :: Ecto.Query.t()
   def for_actor(actor, opts \\ [])
 
@@ -47,7 +64,11 @@ defmodule EctoAuditEvents.Query do
     actor_filter(actor.type, actor.id, opts)
   end
 
-  @doc "Filters the timeline to an explicit actor type and identifier."
+  @doc """
+  Filters the timeline to an explicit actor type and identifier.
+
+  The type and ID are normalized in the same way as `AuditLog.Actor.new!/3`.
+  """
   @spec for_actor(String.Chars.t(), String.Chars.t(), keyword()) :: Ecto.Query.t()
   def for_actor(type, id, opts) when is_list(opts) do
     actor = Actor.new!(type, id)
@@ -64,7 +85,12 @@ defmodule EctoAuditEvents.Query do
     |> where([event], event.correlation_id == ^correlation_id)
   end
 
-  @doc "Filters events to the half-open `[from, to)` time window."
+  @doc """
+  Filters events to the half-open `[from, to)` time window.
+
+  Both boundaries must be `DateTime` values and `from` must be earlier than
+  `to`.
+  """
   @spec between(DateTime.t(), DateTime.t(), keyword()) :: Ecto.Query.t()
   def between(from, to, opts \\ []) do
     from = Value.datetime!(from, :from)

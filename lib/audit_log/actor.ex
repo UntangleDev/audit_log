@@ -1,12 +1,14 @@
-defmodule EctoAuditEvents.Actor do
+defmodule AuditLog.Actor do
   @moduledoc """
   A durable snapshot of the person or service responsible for an event.
 
-  Actor identifiers are stored as text and labels are snapshots. Neither field
-  implies a foreign key to a mutable application record.
+  Actor types and identifiers are application-owned codes stored as text. A
+  label is an optional display snapshot, such as the email address an operator
+  would have recognised when the event occurred. No field is a foreign key to
+  a mutable application record.
   """
 
-  alias EctoAuditEvents.Value
+  alias AuditLog.Value
 
   @enforce_keys [:type, :id]
   defstruct [:type, :id, :label]
@@ -18,7 +20,15 @@ defmodule EctoAuditEvents.Actor do
         }
 
   @doc """
-  Builds an actor and normalises fields through `String.Chars`.
+  Builds an actor from an application-owned type and identifier.
+
+  `type`, `id`, and the optional `:label` must implement `String.Chars`. Values
+  are converted to strings and trimmed. The required type and ID must not be
+  blank.
+
+  ## Example
+
+      AuditLog.Actor.new!("user", 42, label: "ada@example.com")
   """
   @spec new!(String.Chars.t(), String.Chars.t(), keyword()) :: t()
   def new!(type, id, opts \\ []) do

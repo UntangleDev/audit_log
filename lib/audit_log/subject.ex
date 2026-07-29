@@ -1,9 +1,12 @@
-defmodule EctoAuditEvents.Subject do
+defmodule AuditLog.Subject do
   @moduledoc """
   A durable subject identity and optional exact temporal version boundary.
+
+  Subject types and identifiers are application-owned codes stored as text.
+  They are not foreign keys.
   """
 
-  alias EctoAuditEvents.Value
+  alias AuditLog.Value
 
   @enforce_keys [:type, :id]
   defstruct [:type, :id, :version_at]
@@ -14,7 +17,17 @@ defmodule EctoAuditEvents.Subject do
           version_at: DateTime.t() | nil
         }
 
-  @doc "Builds a subject from an application-owned type and identifier."
+  @doc """
+  Builds a subject from an application-owned type and identifier.
+
+  `type` and `id` must implement `String.Chars`; both are converted to strings,
+  trimmed, and required to be non-blank.
+
+  Use `:version_at` to identify the lower boundary of an exact temporal row
+  version:
+
+      AuditLog.Subject.new!("invoice", 42, version_at: version_boundary)
+  """
   @spec new!(String.Chars.t(), String.Chars.t(), keyword()) :: t()
   def new!(type, id, opts \\ []) do
     opts = Keyword.validate!(opts, version_at: nil)
@@ -29,9 +42,12 @@ defmodule EctoAuditEvents.Subject do
   @doc """
   Builds a subject from one loaded or deleted Ecto schema struct.
 
-  A single primary key is required. When no explicit `:version_at` is supplied,
-  a structurally compatible `sys_period.from` is used without depending on
-  a temporal-table package.
+  The schema must have one non-nil primary key. The schema source becomes the
+  subject type unless `:type` is supplied.
+
+  When no explicit `:version_at` is supplied, a structurally compatible
+  `sys_period.from` is used without depending on a temporal-table package. An
+  explicit `:version_at` takes precedence.
   """
   @spec from_schema!(Ecto.Schema.t(), keyword()) :: t()
   def from_schema!(struct, opts \\ []) do
@@ -66,6 +82,10 @@ defmodule EctoAuditEvents.Subject do
 
   @doc """
   Casts a stored text identifier through a schema's single primary-key type.
+
+  Accepts either an `AuditLog.Subject` or a stored subject ID. This is useful
+  before querying an application schema whose primary key is an integer, UUID,
+  or custom Ecto type.
   """
   @spec cast_id!(module(), t() | String.t()) :: term()
   def cast_id!(schema, subject_or_id) do

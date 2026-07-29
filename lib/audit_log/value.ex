@@ -1,4 +1,4 @@
-defmodule EctoAuditEvents.Value do
+defmodule AuditLog.Value do
   @moduledoc false
 
   def required_string!(value, field) do

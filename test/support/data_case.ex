@@ -1,14 +1,14 @@
-defmodule EctoAuditEvents.Test.DataCase do
+defmodule AuditLog.Test.DataCase do
   @moduledoc false
 
   use ExUnit.CaseTemplate
 
+  alias AuditLog.Test.Repo
   alias Ecto.Adapters.SQL.Sandbox
-  alias EctoAuditEvents.Test.Repo
 
   using do
     quote do
-      alias EctoAuditEvents.Test.Repo
+      alias AuditLog.Test.Repo
 
       import Ecto.Query
     end

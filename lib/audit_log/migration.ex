@@ -1,9 +1,10 @@
-defmodule EctoAuditEvents.Migration do
+defmodule AuditLog.Migration do
   @moduledoc """
-  Installs and removes the PostgreSQL objects used by `EctoAuditEvents`.
+  Installs and removes the PostgreSQL objects used by `AuditLog`.
 
   `:prefix` defaults to the active Ecto migration prefix. Without one, the
-  database's current search path is used.
+  database's current search path is used. A supplied prefix must already exist
+  and match `[a-z_][a-z0-9_]*`.
   """
 
   @install_path Path.expand("../../priv/sql/install.sql", __DIR__)
@@ -13,9 +14,15 @@ defmodule EctoAuditEvents.Migration do
   @install_sql File.read!(@install_path)
   @uninstall_sql File.read!(@uninstall_path)
   @identifier ~r/\A[a-z_][a-z0-9_]*\z/
-  @splitter ~r/^-- ecto_audit_events:split\s*$/m
+  @splitter ~r/^-- audit_log:split\s*$/m
 
-  @doc "Creates the event table, indexes, trigger function, and trigger."
+  @doc """
+  Creates the `audit_events` table, timeline indexes, and append-only trigger.
+
+  Pass `prefix: :audit` to install the objects in an existing PostgreSQL
+  schema.
+  """
+  @spec up(keyword()) :: :ok
   def up(opts \\ []) do
     opts
     |> sql!(:up)
@@ -28,6 +35,7 @@ defmodule EctoAuditEvents.Migration do
 
   This permanently removes every recorded event in the selected prefix.
   """
+  @spec down(keyword()) :: :ok
   def down(opts \\ []) do
     opts
     |> sql!(:down)
@@ -70,7 +78,7 @@ defmodule EctoAuditEvents.Migration do
   defp names(prefix) do
     %{
       "__TABLE__" => qualified(prefix, "audit_events"),
-      "__FUNCTION__" => qualified(prefix, "ecto_audit_events_prevent_mutation"),
+      "__FUNCTION__" => qualified(prefix, "audit_log_prevent_mutation"),
       "__SUBJECT_INDEX__" => qualified(nil, "audit_events_subject_timeline_idx"),
       "__CORRELATION_INDEX__" => qualified(nil, "audit_events_correlation_timeline_idx"),
       "__ACTOR_INDEX__" => qualified(nil, "audit_events_actor_timeline_idx"),

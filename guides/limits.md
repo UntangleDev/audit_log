@@ -2,7 +2,7 @@
 
 ## Explicit events are incomplete by design
 
-The library records only events that the application writes. It cannot recover a
+AuditLog records only events that the application writes. It cannot recover a
 missing event from a changed row. SQL consoles, migrations, ETL jobs,
 replication workers, and forgotten code paths can change data without producing
 an event.
@@ -15,7 +15,7 @@ A domain write and event are atomic when the caller places both in one
 transaction on the same database. Writes to another database or external
 service cannot join that transaction.
 
-The library does not publish events. If an application must deliver messages,
+AuditLog does not publish events. If an application must deliver messages,
 write a separate outbox row in the same transaction and let an outbox worker
 handle delivery and retries.
 
@@ -62,8 +62,12 @@ the trigger, use `TRUNCATE`, alter or drop the table, or edit physical backups.
 Database administration remains more powerful than the trigger.
 
 The trigger also blocks ordinary cleanup. Retention must use conspicuous,
-reviewed maintenance DDL. The library exposes no runtime deletion function and
+reviewed maintenance DDL. AuditLog exposes no runtime deletion function and
 no hidden bypass.
+
+Calling `AuditLog.Migration.down/1` drops the event table and permanently
+removes its contents. Use it for migration rollback only when that data loss is
+acceptable.
 
 ## Retention, restore, and maintenance need runbooks
 

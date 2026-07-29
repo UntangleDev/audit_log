@@ -1,12 +1,12 @@
 import Config
 
-config :ecto_audit_events, ecto_repos: [EctoAuditEvents.Test.Repo]
+config :audit_log, ecto_repos: [AuditLog.Test.Repo]
 
-config :ecto_audit_events, EctoAuditEvents.Test.Repo,
+config :audit_log, AuditLog.Test.Repo,
   url:
     System.get_env(
-      "ECTO_AUDIT_EVENTS_DATABASE_URL",
-      "postgresql://postgres:postgres@localhost:55432/ecto_audit_events_test"
+      "AUDIT_LOG_DATABASE_URL",
+      "postgresql://postgres:postgres@localhost:55432/audit_log_test"
     ),
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: 10,

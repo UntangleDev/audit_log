@@ -1,9 +1,17 @@
-defmodule EctoAuditEvents.Event do
+defmodule AuditLog.Event do
   @moduledoc """
   The stored representation of one semantic audit event.
 
-  Construct events through `EctoAuditEvents.record/5` or `record!/5` so actor,
-  context, and subject values retain their explicit meanings.
+  Construct events through `AuditLog.record/5` or `AuditLog.record!/5`.
+
+  `occurred_at` is PostgreSQL's transaction start time. Events written in one
+  transaction therefore share it. The field is not the insertion time, commit
+  time, or proof of causal order.
+
+  Actor and subject identities are durable text snapshots without foreign
+  keys. `correlation_id` groups one operation; `causation_id` identifies a
+  direct cause when known. `subject_version_at` may identify an exact temporal
+  row version and has a different meaning from `occurred_at`.
   """
 
   use Ecto.Schema

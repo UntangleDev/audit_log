@@ -2,11 +2,11 @@
 
 The core library stays framework-agnostic. Integrations belong in small
 companion packages that translate framework data into explicit
-`EctoAuditEvents.Context` values.
+`AuditLog.Context` values.
 
 ## Phoenix scope adapter
 
-Build `ecto_audit_events_phoenix` as a separate package after the core API
+Build `audit_log_phoenix` as a separate package after the core API
 stabilises.
 
 Phoenix scopes are a good boundary for audit context because applications
@@ -22,9 +22,9 @@ adapter should require an application mapper:
 
 ```elixir
 defmodule MyApp.AuditScope do
-  @behaviour EctoAuditEventsPhoenix.ScopeMapper
+  @behaviour AuditLogPhoenix.ScopeMapper
 
-  alias EctoAuditEvents.Actor
+  alias AuditLog.Actor
   alias MyApp.Accounts.Scope
 
   @impl true
@@ -50,7 +50,7 @@ library-prefixed `conn.private` key:
 ```elixir
 plug Plug.RequestId, assign_as: :request_id
 
-plug EctoAuditEventsPhoenix.Plug,
+plug AuditLogPhoenix.Plug,
   scope_assign: :current_scope,
   mapper: MyApp.AuditScope,
   router: MyAppWeb.Router
@@ -59,7 +59,7 @@ plug EctoAuditEventsPhoenix.Plug,
 Controllers and application contexts would retrieve and pass it explicitly:
 
 ```elixir
-context = EctoAuditEventsPhoenix.context!(conn)
+context = AuditLogPhoenix.context!(conn)
 Accounts.correct_address(context, shareholder, attrs)
 ```
 
@@ -96,7 +96,7 @@ client event:
 
 ```elixir
 context =
-  EctoAuditEventsPhoenix.context!(socket,
+  AuditLogPhoenix.context!(socket,
     event: "save"
   )
 ```

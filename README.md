@@ -1,19 +1,29 @@
-# EctoAuditEvents
+# AuditLog
 
-`EctoAuditEvents` records semantic audit events with Ecto and PostgreSQL. It
-answers who intended a business action, why they did it, and which operation the
-action belonged to.
+[![Hex.pm](https://img.shields.io/hexpm/v/audit_log.svg)](https://hex.pm/packages/audit_log)
+[![HexDocs](https://img.shields.io/badge/hex-docs-blue.svg)](https://hexdocs.pm/audit_log)
+[![CI](https://github.com/UntangleDev/audit_log/actions/workflows/ci.yml/badge.svg)](https://github.com/UntangleDev/audit_log/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/UntangleDev/audit_log/blob/main/LICENSE)
+
+AuditLog records explicit semantic audit events with Ecto and PostgreSQL. An
+event states who performed a business action, what the action affected, why it
+happened, and which operation it belonged to.
+
+The application chooses when to record an event. AuditLog does not infer intent
+from changesets or database writes.
+
+## Example
 
 Write the domain change and its event in the same database transaction:
 
 ```elixir
 actor =
-  EctoAuditEvents.Actor.new!("user", current_user.id,
+  AuditLog.Actor.new!("user", current_user.id,
     label: current_user.email
   )
 
 context =
-  EctoAuditEvents.Context.new(actor,
+  AuditLog.Context.new(actor,
     correlation_id: request_id
   )
 
@@ -24,11 +34,11 @@ Repo.transaction(fn ->
     |> Repo.update!()
 
   subject =
-    EctoAuditEvents.Subject.from_schema!(shareholder,
+    AuditLog.Subject.from_schema!(shareholder,
       type: "shareholder"
     )
 
-  EctoAuditEvents.record!(
+  AuditLog.record!(
     Repo,
     context,
     "shareholder.address_corrected",
@@ -41,102 +51,142 @@ Repo.transaction(fn ->
 end)
 ```
 
-The transaction commits or rolls back both writes. `EctoAuditEvents` does not
-start a hidden transaction and cannot reconstruct an event that the application
-failed to write.
+The transaction commits or rolls back both writes. AuditLog does not start a
+hidden transaction. If an application path omits `record/5`, no audit event is
+created.
+
+## Requirements
+
+AuditLog supports:
+
+- Elixir 1.15 or later;
+- Ecto SQL 3.11 through 3.14;
+- Postgrex 0.19 or later, before 1.0; and
+- PostgreSQL.
+
+The CI matrix tests PostgreSQL 14, 16, and 17. AuditLog uses PostgreSQL-specific
+SQL and does not support other Ecto adapters.
 
 ## Installation
 
-Add the package and your PostgreSQL adapter:
+Add `audit_log` to `mix.exs`:
 
 ```elixir
 def deps do
   [
-    {:ecto_audit_events, "~> 0.1.0"},
-    {:postgrex, ">= 0.19.0 and < 1.0.0"}
+    {:audit_log, "~> 0.1.0"}
   ]
 end
 ```
 
-Generate and run the migration:
+Fetch the dependency, generate the migration, and migrate the database:
 
 ```console
-mix ecto_audit_events.gen.migration
+mix deps.get
+mix audit_log.gen.migration
 mix ecto.migrate
 ```
 
-Pass the usual Ecto repository options when the application has several repos
-or a custom migration directory:
+The generator accepts the options supported by `mix ecto.gen.migration`. Select
+a repository explicitly when the application has more than one:
 
 ```console
-mix ecto_audit_events.gen.migration -r MyApp.Repo
+mix audit_log.gen.migration -r MyApp.Repo
 ```
 
 For a PostgreSQL schema prefix, edit the generated migration:
 
 ```elixir
-def up, do: EctoAuditEvents.Migration.up(prefix: :audit)
-def down, do: EctoAuditEvents.Migration.down(prefix: :audit)
+def up, do: AuditLog.Migration.up(prefix: :audit)
+def down, do: AuditLog.Migration.down(prefix: :audit)
 ```
 
-The prefix must already exist. Its name may contain lowercase ASCII letters,
-digits, and underscores, and cannot start with a digit.
+The schema must already exist. A prefix may contain lowercase ASCII letters,
+digits, and underscores, but it cannot start with a digit.
 
-## Values recorded
+## Event model
+
+AuditLog stores one append-only `audit_events` row for each event:
+
+| Value | Meaning |
+|---|---|
+| `action` | Stable, application-owned business code such as `invoice.sent` |
+| `actor_type`, `actor_id` | Durable identity of the person or service responsible |
+| `actor_label` | Optional display-label snapshot |
+| `subject_type`, `subject_id` | Durable identity of the affected business object |
+| `subject_version_at` | Optional lower boundary of an exact temporal row version |
+| `reason` | Optional operator prose explaining why the action occurred |
+| `correlation_id` | UUID shared by events in one request or business operation |
+| `causation_id` | UUID of the event that directly caused this event, when known |
+| `metadata` | Small JSON object containing application-owned facts |
+| `occurred_at` | PostgreSQL transaction start time |
+
+Actor and subject identifiers are stored as text and have no foreign keys.
+They remain meaningful after an application deletes or renames the source
+record.
+
+### Actors
 
 An actor is a durable snapshot, not a join to a user table:
 
 ```elixir
-user = EctoAuditEvents.Actor.new!("user", user.id, label: user.email)
-worker = EctoAuditEvents.Actor.new!("service", "billing-worker")
+user = AuditLog.Actor.new!("user", user.id, label: user.email)
+worker = AuditLog.Actor.new!("service", "billing-worker")
 ```
 
-The type and ID remain meaningful after the source record is deleted. The label
-records what an operator would have recognised at the time.
+The application owns actor types and identifiers. The optional label records
+what an operator would have recognised when the event occurred.
+
+### Subjects
 
 A subject identifies the affected business object:
 
 ```elixir
-subject = EctoAuditEvents.Subject.new!("invoice", invoice.id)
+subject = AuditLog.Subject.new!("invoice", invoice.id)
 
 subject =
-  EctoAuditEvents.Subject.from_schema!(invoice,
+  AuditLog.Subject.from_schema!(invoice,
     type: "invoice"
   )
 ```
 
-`from_schema!/2` accepts loaded or deleted Ecto structs with one primary key. It
-rejects missing and composite keys instead of guessing an identity.
+`AuditLog.Subject.from_schema!/2` accepts a loaded or deleted Ecto struct with
+one primary key. It rejects missing and composite keys instead of inventing an
+identity. Use an explicit type when a future table rename must not change the
+subject type.
+
+### Context
 
 A context carries values shared by related events:
 
-- `correlation_id` groups one request or business operation.
-- `causation_id` names the event that directly caused later work.
-- `metadata` holds small shared facts.
+- `correlation_id` groups one request or business operation;
+- `causation_id` identifies the event that directly caused later work; and
+- `metadata` contains small shared facts.
 
-`Context.new/2` generates a correlation UUID when none is supplied. Pass the
-context explicitly across functions, tasks, and job boundaries. The library
-uses no process dictionary, connection setting, ETS table, or server process.
+`AuditLog.Context.new/2` generates a correlation UUID when the caller does not
+supply one. Pass the context explicitly through functions and tasks. When a job
+crosses a serialization boundary, store its primitive fields and rebuild the
+context in the worker. AuditLog uses no process dictionary, PostgreSQL session
+setting, ETS table, or server process.
 
-For follow-up work, retain correlation but name the actor that actually performs
-the child action:
+For follow-up work, retain the correlation ID but identify the actor that
+performs the new action:
 
 ```elixir
 child_context =
-  EctoAuditEvents.Context.child(
+  AuditLog.Context.child(
     parent_context,
-    EctoAuditEvents.Actor.new!("service", "billing-worker"),
+    AuditLog.Actor.new!("service", "billing-worker"),
     causing_event
   )
 ```
 
-Event metadata shallowly overrides context metadata when both maps contain the
-same key:
+Event metadata shallowly overrides context metadata:
 
 ```elixir
-context = EctoAuditEvents.Context.new(actor, metadata: %{tenant: "acme"})
+context = AuditLog.Context.new(actor, metadata: %{tenant: "acme"})
 
-EctoAuditEvents.record!(
+AuditLog.record!(
   Repo,
   context,
   "invoice.sent",
@@ -145,31 +195,31 @@ EctoAuditEvents.record!(
 )
 ```
 
-Keep metadata small and queryable. Do not put complete records, secrets, access
-tokens, or unbounded payloads in it.
+Keep metadata small and bounded. Do not store complete records, secrets, access
+tokens, request bodies, or unbounded payloads.
 
-`reason` is optional operator prose. The library preserves a non-empty reason
-verbatim and turns an empty or whitespace-only reason into `nil`. Application
-logic should use the stable `action` code, never parse the reason.
+`reason` is optional operator prose. AuditLog preserves a non-empty reason
+verbatim and converts an empty or whitespace-only reason to `nil`. Application
+logic should use `action`; it should never parse `reason`.
 
 ## Transactions and Ecto.Multi
 
-`record/5` returns the normal `Repo.insert/2` result. `record!/5` returns the
-event or raises the normal Ecto exception. Neither function starts a
-transaction.
+`AuditLog.record/5` returns the result of `Repo.insert/2`.
+`AuditLog.record!/5` returns the event or raises the corresponding Ecto
+exception. Neither function starts a transaction.
 
-Use `Ecto.Multi.run/3` when the subject depends on an earlier result:
+Use `Ecto.Multi.run/3` when the subject depends on an earlier operation:
 
 ```elixir
 Ecto.Multi.new()
 |> Ecto.Multi.update(:shareholder, changeset)
 |> Ecto.Multi.run(:audit_event, fn repo, %{shareholder: shareholder} ->
   subject =
-    EctoAuditEvents.Subject.from_schema!(shareholder,
+    AuditLog.Subject.from_schema!(shareholder,
       type: "shareholder"
     )
 
-  EctoAuditEvents.record(
+  AuditLog.record(
     repo,
     context,
     "shareholder.address_corrected",
@@ -180,12 +230,14 @@ end)
 |> Repo.transaction()
 ```
 
-A standalone event, such as a failed login, needs no domain-write transaction.
+A standalone event, such as a failed login, does not need a domain-write
+transaction.
 
-Supply an event UUID for retry-safe workflows:
+Supply an event UUID when a workflow needs stable event identity across
+retries:
 
 ```elixir
-EctoAuditEvents.record!(
+AuditLog.record!(
   Repo,
   context,
   "invoice.sent",
@@ -194,51 +246,51 @@ EctoAuditEvents.record!(
 )
 ```
 
-Reusing the UUID fails. The library never uses `on_conflict: :nothing`, because
-silently accepting a different event under the same ID would corrupt the audit
-record.
+Reusing the UUID fails. AuditLog deliberately does not use
+`on_conflict: :nothing`: treating a different event with the same ID as a
+success would corrupt the audit record.
 
 ## Queries
 
-The query module returns ordinary, composable Ecto queries:
+`AuditLog.Query` returns ordinary, composable Ecto queries:
 
 ```elixir
 events =
   subject
-  |> EctoAuditEvents.Query.for_subject(order: :desc)
+  |> AuditLog.Query.for_subject(order: :desc)
   |> where([event], event.action in ^visible_actions)
   |> limit(50)
   |> Repo.all()
 ```
 
-Available timelines cover a subject, actor, correlation UUID, or half-open
-`[from, to)` time window. Every query orders by `occurred_at, id`; the UUID is a
-stable display tie-breaker for events in one transaction, not evidence of
-causal order.
+The helpers query by subject, actor, correlation UUID, or a half-open
+`[from, to)` time window. Every query orders by `occurred_at, id`. The UUID
+provides a stable display tie-breaker for events in one transaction; UUID order
+does not prove insertion or causal order.
 
-Use `Subject.cast_id!/2` before querying an application schema whose primary key
-is not text:
+Use `AuditLog.Subject.cast_id!/2` before querying an application schema whose
+primary key is not text:
 
 ```elixir
 shareholder_id =
-  EctoAuditEvents.Subject.cast_id!(Shareholder, event.subject_id)
+  AuditLog.Subject.cast_id!(Shareholder, event.subject_id)
 ```
 
 ## Temporal subjects
 
-`EctoAuditEvents` can link an event to an exact row version without depending
-on a temporal-table library. For a compatible schema,
-`Subject.from_schema!/2` structurally reads `sys_period.from` into
+AuditLog can link an event to an exact row version without depending on a
+temporal-table library. For a compatible schema,
+`AuditLog.Subject.from_schema!/2` reads `sys_period.from` into
 `subject_version_at`.
 
 That boundary identifies the affected row version. `occurred_at` does not: it
-is the audit event transaction's start time. See
+is the audit-event transaction's start time. See
 [Temporal subjects](guides/temporal_subjects.md) for insert, update, delete, and
 ID-casting guidance.
 
-## What this library is not
+## Guarantees and limits
 
-This library is not database-wide change capture. Direct SQL, migrations, ETL,
+AuditLog is not database-wide change capture. Direct SQL, migrations, ETL,
 replication workers, and application paths that omit `record/5` create no
 semantic event.
 
@@ -251,8 +303,17 @@ It is also not:
 - tamper evidence; or
 - retention automation.
 
-The append-only trigger rejects ordinary `UPDATE` and `DELETE`, including DML
-performed with `session_replication_role = replica`. A table owner or superuser
-can still use DDL, disable the trigger, truncate or drop the table, or otherwise
-administer the data. See [Limits and operations](guides/limits.md) before
-deploying the library.
+An `ENABLE ALWAYS` trigger rejects ordinary `UPDATE` and `DELETE`, including
+DML performed with `session_replication_role = replica`. A table owner or
+superuser can still use DDL, disable the trigger, truncate or drop the table, or
+otherwise administer the data.
+
+Read [Limits and operations](guides/limits.md) before deploying AuditLog.
+
+## Project
+
+See the [changelog](CHANGELOG.md) for releases and the [roadmap](ROADMAP.md) for
+planned companion packages.
+
+AuditLog is released under the
+[MIT License](https://github.com/UntangleDev/audit_log/blob/main/LICENSE).

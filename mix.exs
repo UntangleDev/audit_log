@@ -1,16 +1,21 @@
-defmodule EctoAuditEvents.MixProject do
+defmodule AuditLog.MixProject do
   use Mix.Project
+
+  @source_url "https://github.com/UntangleDev/audit_log"
+  @version "0.1.0"
 
   def project do
     [
-      app: :ecto_audit_events,
-      version: "0.1.0",
+      app: :audit_log,
+      version: @version,
       elixir: "~> 1.15",
       elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
       description: description(),
       package: package(),
-      name: "EctoAuditEvents",
+      name: "AuditLog",
+      source_url: @source_url,
+      homepage_url: @source_url,
       docs: docs(),
       dialyzer: [plt_add_apps: [:mix]]
     ]
@@ -33,31 +38,45 @@ defmodule EctoAuditEvents.MixProject do
   end
 
   defp description do
-    "Semantic audit events for Ecto and PostgreSQL"
+    "Explicit semantic audit events for Ecto and PostgreSQL"
   end
 
   defp package do
     [
-      licenses: ["Apache-2.0"],
-      links: %{"HexDocs" => "https://hexdocs.pm/ecto_audit_events"},
-      files: ~w(lib priv/sql guides mix.exs README.md ROADMAP.md LICENSE .formatter.exs)
+      maintainers: ["Billy Grant"],
+      licenses: ["MIT"],
+      links: %{
+        "Changelog" => "#{@source_url}/blob/main/CHANGELOG.md",
+        "GitHub" => @source_url,
+        "HexDocs" => "https://hexdocs.pm/audit_log"
+      },
+      files:
+        ~w(lib priv/sql guides mix.exs README.md CHANGELOG.md ROADMAP.md LICENSE .formatter.exs)
     ]
   end
 
   defp docs do
     [
       main: "readme",
-      extras: ["README.md", "ROADMAP.md", "guides/temporal_subjects.md", "guides/limits.md"],
+      source_ref: "v#{@version}",
+      source_url: @source_url,
+      extras: [
+        "README.md",
+        "guides/temporal_subjects.md",
+        "guides/limits.md",
+        "CHANGELOG.md",
+        "ROADMAP.md"
+      ],
       groups_for_modules: [
         "Value objects": [
-          EctoAuditEvents.Actor,
-          EctoAuditEvents.Context,
-          EctoAuditEvents.Subject
+          AuditLog.Actor,
+          AuditLog.Context,
+          AuditLog.Subject
         ],
         Storage: [
-          EctoAuditEvents.Event,
-          EctoAuditEvents.Migration,
-          EctoAuditEvents.Query
+          AuditLog.Event,
+          AuditLog.Migration,
+          AuditLog.Query
         ]
       ]
     ]

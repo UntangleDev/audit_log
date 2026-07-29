@@ -1,7 +1,7 @@
-defmodule EctoAuditEvents.QueryTest do
-  use EctoAuditEvents.Test.DataCase, async: true
+defmodule AuditLog.QueryTest do
+  use AuditLog.Test.DataCase, async: true
 
-  alias EctoAuditEvents.{Actor, Context, Event, Query, Subject}
+  alias AuditLog.{Actor, Context, Event, Query, Subject}
 
   @from ~U[2026-07-27 10:00:00.000000Z]
   @middle ~U[2026-07-27 11:00:00.000000Z]
@@ -117,7 +117,7 @@ defmodule EctoAuditEvents.QueryTest do
   end
 
   defp insert!(action, context, subject) do
-    EctoAuditEvents.record!(Repo, context, action, subject)
+    AuditLog.record!(Repo, context, action, subject)
   end
 
   defp insert_at!(action, occurred_at, id \\ Ecto.UUID.generate()) do

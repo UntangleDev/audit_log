@@ -1,7 +1,7 @@
-defmodule EctoAuditEvents.ContextTest do
+defmodule AuditLog.ContextTest do
   use ExUnit.Case, async: true
 
-  alias EctoAuditEvents.{Actor, Context, Event}
+  alias AuditLog.{Actor, Context, Event}
 
   test "generates a correlation UUID" do
     context = Context.new(Actor.new!("service", "billing-worker"))

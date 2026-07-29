@@ -1,4 +1,4 @@
 DROP TABLE __TABLE__;
 
--- ecto_audit_events:split
+-- audit_log:split
 DROP FUNCTION __FUNCTION__();

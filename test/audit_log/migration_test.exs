@@ -1,7 +1,7 @@
-defmodule EctoAuditEvents.MigrationTest do
+defmodule AuditLog.MigrationTest do
   use ExUnit.Case, async: true
 
-  alias EctoAuditEvents.Migration
+  alias AuditLog.Migration
 
   test "installation creates the table, four indexes, and an ALWAYS trigger" do
     sql = Migration.__sql__(:up, prefix: :audit)
@@ -9,9 +9,9 @@ defmodule EctoAuditEvents.MigrationTest do
     assert sql =~ ~s(CREATE TABLE "audit"."audit_events")
     assert sql =~ "occurred_at timestamptz NOT NULL DEFAULT transaction_timestamp()"
     assert sql =~ "jsonb_typeof(metadata) = 'object'"
-    assert sql =~ ~s|CREATE FUNCTION "audit"."ecto_audit_events_prevent_mutation"()|
+    assert sql =~ ~s|CREATE FUNCTION "audit"."audit_log_prevent_mutation"()|
     assert sql =~ "USING ERRCODE = '55000'"
-    assert sql =~ "ENABLE ALWAYS TRIGGER ecto_audit_events_prevent_mutation"
+    assert sql =~ "ENABLE ALWAYS TRIGGER audit_log_prevent_mutation"
     assert length(Regex.scan(~r/CREATE INDEX/, sql)) == 4
   end
 
@@ -19,7 +19,7 @@ defmodule EctoAuditEvents.MigrationTest do
     sql = Migration.__sql__(:up, prefix: "tenant_one")
 
     assert sql =~ ~s("tenant_one"."audit_events")
-    assert sql =~ ~s("tenant_one"."ecto_audit_events_prevent_mutation")
+    assert sql =~ ~s("tenant_one"."audit_log_prevent_mutation")
     assert sql =~ ~s(CREATE INDEX "audit_events_subject_timeline_idx")
     refute sql =~ ~s("public".)
   end
@@ -28,14 +28,14 @@ defmodule EctoAuditEvents.MigrationTest do
     sql = Migration.__sql__(:up, prefix: nil)
 
     assert sql =~ ~s(CREATE TABLE "audit_events")
-    assert sql =~ ~s|CREATE FUNCTION "ecto_audit_events_prevent_mutation"()|
+    assert sql =~ ~s|CREATE FUNCTION "audit_log_prevent_mutation"()|
   end
 
   test "down removes only the owned table and trigger function" do
     sql = Migration.__sql__(:down, prefix: :audit)
 
     assert sql =~ ~s(DROP TABLE "audit"."audit_events")
-    assert sql =~ ~s|DROP FUNCTION "audit"."ecto_audit_events_prevent_mutation"()|
+    assert sql =~ ~s|DROP FUNCTION "audit"."audit_log_prevent_mutation"()|
     refute sql =~ "DROP SCHEMA"
     refute sql =~ "CASCADE"
   end
