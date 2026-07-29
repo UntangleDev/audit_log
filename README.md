@@ -40,8 +40,8 @@ Repo.transaction(fn ->
 
   AuditLog.record!(
     Repo,
-    context,
     "shareholder.address_corrected",
+    context,
     subject,
     reason: "Corrected from the signed source document",
     metadata: %{fields: ["address"]}
@@ -188,8 +188,8 @@ context = AuditLog.Context.new(actor, metadata: %{tenant: "acme"})
 
 AuditLog.record!(
   Repo,
-  context,
   "invoice.sent",
+  context,
   subject,
   metadata: %{channel: "email"}
 )
@@ -221,8 +221,8 @@ Ecto.Multi.new()
 
   AuditLog.record(
     repo,
-    context,
     "shareholder.address_corrected",
+    context,
     subject,
     reason: reason
   )
@@ -239,8 +239,8 @@ retries:
 ```elixir
 AuditLog.record!(
   Repo,
-  context,
   "invoice.sent",
+  context,
   subject,
   id: event_id
 )

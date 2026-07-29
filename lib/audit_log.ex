@@ -30,9 +30,9 @@ defmodule AuditLog do
   Structural option errors raise `ArgumentError`. Event validation and
   database errors use the repository's normal return value.
   """
-  @spec record(module(), Context.t(), String.t(), Subject.t(), keyword()) ::
+  @spec record(module(), String.t(), Context.t(), Subject.t(), keyword()) ::
           {:ok, Event.t()} | {:error, Ecto.Changeset.t()}
-  def record(repo, %Context{} = context, action, %Subject{} = subject, opts \\ []) do
+  def record(repo, action, %Context{} = context, %Subject{} = subject, opts \\ []) do
     {changeset, repo_opts} = insert_args!(context, action, subject, opts)
     repo.insert(changeset, repo_opts)
   end
@@ -44,8 +44,8 @@ defmodule AuditLog do
   `ArgumentError`; validation and database errors raise the repository's normal
   Ecto exception.
   """
-  @spec record!(module(), Context.t(), String.t(), Subject.t(), keyword()) :: Event.t()
-  def record!(repo, %Context{} = context, action, %Subject{} = subject, opts \\ []) do
+  @spec record!(module(), String.t(), Context.t(), Subject.t(), keyword()) :: Event.t()
+  def record!(repo, action, %Context{} = context, %Subject{} = subject, opts \\ []) do
     {changeset, repo_opts} = insert_args!(context, action, subject, opts)
     repo.insert!(changeset, repo_opts)
   end

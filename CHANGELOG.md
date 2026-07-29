@@ -2,6 +2,11 @@
 
 AuditLog follows [Semantic Versioning](https://semver.org/).
 
+## 0.2.0
+
+- Breaking: order `AuditLog.record/5` and `AuditLog.record!/5` arguments as
+  repository, action, context, subject, and options.
+
 ## 0.1.0
 
 Initial release.

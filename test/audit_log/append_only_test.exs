@@ -113,8 +113,8 @@ defmodule AuditLog.AppendOnlyTest do
   defp insert_event! do
     AuditLog.record!(
       Repo,
-      Context.new(Actor.new!("user", 1)),
       "record.created",
+      Context.new(Actor.new!("user", 1)),
       Subject.new!("record", 1)
     )
   end

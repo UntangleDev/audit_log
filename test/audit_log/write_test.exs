@@ -20,8 +20,8 @@ defmodule AuditLog.WriteTest do
     assert {:ok, event} =
              AuditLog.record(
                Repo,
-               context,
                "shareholder.address_corrected",
+               context,
                subject,
                reason: "  Corrected from the signed document.  ",
                metadata: %{source: "operator", fields: ["address"]}
@@ -56,8 +56,8 @@ defmodule AuditLog.WriteTest do
     event =
       AuditLog.record!(
         Repo,
-        context(),
         "shareholder.reviewed",
+        context(),
         subject(),
         reason: " \t\n "
       )
@@ -69,8 +69,8 @@ defmodule AuditLog.WriteTest do
     event =
       AuditLog.record!(
         Repo,
-        context(),
         "shareholder.reviewed",
+        context(),
         subject(),
         prefix: "audit_tenant"
       )
@@ -85,8 +85,8 @@ defmodule AuditLog.WriteTest do
     event =
       AuditLog.record!(
         Repo,
-        context(),
         "shareholder.reviewed",
+        context(),
         subject(),
         id: id
       )
@@ -96,8 +96,8 @@ defmodule AuditLog.WriteTest do
     assert_raise Ecto.ConstraintError, fn ->
       AuditLog.record!(
         Repo,
-        context(),
         "shareholder.reviewed_again",
+        context(),
         subject(),
         id: id
       )
@@ -108,8 +108,8 @@ defmodule AuditLog.WriteTest do
     assert_raise ArgumentError, ~r/metadata must be a JSON object/, fn ->
       AuditLog.record!(
         Repo,
-        context(),
         "shareholder.reviewed",
+        context(),
         subject(),
         metadata: ["invalid"]
       )
@@ -118,8 +118,8 @@ defmodule AuditLog.WriteTest do
     assert_raise ArgumentError, ~r/id must be a valid UUID/, fn ->
       AuditLog.record!(
         Repo,
-        context(),
         "shareholder.reviewed",
+        context(),
         subject(),
         id: "not-a-uuid"
       )
@@ -128,8 +128,8 @@ defmodule AuditLog.WriteTest do
     assert_raise ArgumentError, fn ->
       AuditLog.record!(
         Repo,
-        context(),
         "shareholder.reviewed",
+        context(),
         subject(),
         occurred_at: DateTime.utc_now()
       )
@@ -138,8 +138,8 @@ defmodule AuditLog.WriteTest do
     assert_raise ArgumentError, fn ->
       AuditLog.record!(
         Repo,
-        context(),
         "shareholder.reviewed",
+        context(),
         subject(),
         repo_opts: [on_conflict: :nothing]
       )
@@ -148,7 +148,7 @@ defmodule AuditLog.WriteTest do
 
   test "blank actions return normal changeset errors" do
     assert {:error, changeset} =
-             AuditLog.record(Repo, context(), " ", subject())
+             AuditLog.record(Repo, " ", context(), subject())
 
     assert {_message, _opts} = changeset.errors[:action]
   end
@@ -164,8 +164,8 @@ defmodule AuditLog.WriteTest do
                event =
                  AuditLog.record!(
                    Repo,
-                   context(),
                    "domain_record.created",
+                   context(),
                    Subject.from_schema!(domain)
                  )
 
@@ -186,8 +186,8 @@ defmodule AuditLog.WriteTest do
 
                AuditLog.record!(
                  Repo,
-                 context(),
                  "domain_record.created",
+                 context(),
                  Subject.from_schema!(domain)
                )
 
@@ -205,7 +205,7 @@ defmodule AuditLog.WriteTest do
         |> DomainRecord.changeset(%{name: "Invalid event"})
         |> Repo.insert!()
 
-        AuditLog.record!(Repo, context(), " ", subject())
+        AuditLog.record!(Repo, " ", context(), subject())
       end)
     end
 
@@ -216,8 +216,8 @@ defmodule AuditLog.WriteTest do
     {:ok, [first, second]} =
       Repo.transaction(fn ->
         [
-          AuditLog.record!(Repo, context(), "record.first", subject()),
-          AuditLog.record!(Repo, context(), "record.second", subject())
+          AuditLog.record!(Repo, "record.first", context(), subject()),
+          AuditLog.record!(Repo, "record.second", context(), subject())
         ]
       end)
 
@@ -234,16 +234,16 @@ defmodule AuditLog.WriteTest do
     first =
       AuditLog.record!(
         Repo,
-        first_context,
         "shareholder.requested",
+        first_context,
         Subject.new!("shareholder", 1)
       )
 
     second =
       AuditLog.record!(
         Repo,
-        second_context,
         "document.generated",
+        second_context,
         Subject.new!("document", "report-1")
       )
 

@@ -117,7 +117,7 @@ defmodule AuditLog.QueryTest do
   end
 
   defp insert!(action, context, subject) do
-    AuditLog.record!(Repo, context, action, subject)
+    AuditLog.record!(Repo, action, context, subject)
   end
 
   defp insert_at!(action, occurred_at, id \\ Ecto.UUID.generate()) do

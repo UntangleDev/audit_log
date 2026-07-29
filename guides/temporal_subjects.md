@@ -29,8 +29,8 @@ Repo.transaction(fn ->
 
   AuditLog.record!(
     Repo,
-    context,
     "shareholder.created",
+    context,
     subject
   )
 
@@ -56,8 +56,8 @@ Repo.transaction(fn ->
 
   AuditLog.record!(
     Repo,
-    context,
     "shareholder.address_corrected",
+    context,
     subject,
     reason: reason
   )
@@ -83,8 +83,8 @@ Repo.transaction(fn ->
 
   AuditLog.record!(
     Repo,
-    context,
     "shareholder.deleted",
+    context,
     subject,
     reason: reason
   )
