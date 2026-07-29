@@ -17,7 +17,7 @@ defmodule AuditLog.MixProject do
       source_url: @source_url,
       homepage_url: @source_url,
       docs: docs(),
-      dialyzer: [plt_add_apps: [:mix]]
+      dialyzer: [plt_add_apps: [:ex_unit, :mix]]
     ]
   end
 
@@ -32,7 +32,7 @@ defmodule AuditLog.MixProject do
       {:ecto_sql, ">= 3.11.0 and < 3.15.0"},
       {:postgrex, ">= 0.19.0 and < 1.0.0"},
       {:ex_doc, "~> 0.38", only: :dev, runtime: false},
-      {:dialyxir, "~> 1.4", only: :dev, runtime: false},
+      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
     ]
   end
