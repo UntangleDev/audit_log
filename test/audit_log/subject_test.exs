@@ -1,7 +1,7 @@
 defmodule AuditLog.SubjectTest do
   use ExUnit.Case, async: true
 
-  alias AuditLog.Subject
+  alias AuditLog.{InvalidValueError, Subject}
 
   alias AuditLog.Test.{
     CompositeSchema,
@@ -18,8 +18,8 @@ defmodule AuditLog.SubjectTest do
       %IntegerSchema{id: 42, name: "Ada"}
       |> Ecto.put_meta(state: :loaded)
 
-    assert Subject.from_schema!(schema) ==
-             %Subject{type: "integer_subjects", id: "42", version_at: nil}
+    assert {:ok, %Subject{type: "integer_subjects", id: "42", version_at: nil}} =
+             Subject.from_schema(schema)
 
     assert Subject.from_schema!(schema, type: "shareholder").type == "shareholder"
   end
@@ -33,33 +33,29 @@ defmodule AuditLog.SubjectTest do
   end
 
   test "rejects built schemas, missing keys, and composite keys" do
-    assert_raise ArgumentError, ~r/loaded or deleted/, fn ->
-      Subject.from_schema!(%IntegerSchema{id: 1})
-    end
+    assert {:error, %InvalidValueError{reason: :invalid_schema_state}} =
+             Subject.from_schema(%IntegerSchema{id: 1})
 
     nil_key =
       %IntegerSchema{}
       |> Ecto.put_meta(state: :loaded)
 
-    assert_raise ArgumentError, ~r/primary key :id must not be nil/, fn ->
-      Subject.from_schema!(nil_key)
-    end
+    assert {:error, %InvalidValueError{reason: :nil_primary_key}} =
+             Subject.from_schema(nil_key)
 
     no_key =
       %NoPrimaryKeySchema{name: "Ada"}
       |> Ecto.put_meta(state: :loaded)
 
-    assert_raise ArgumentError, ~r/has no primary key/, fn ->
-      Subject.from_schema!(no_key)
-    end
+    assert {:error, %InvalidValueError{reason: :missing_primary_key}} =
+             Subject.from_schema(no_key)
 
     composite =
       %CompositeSchema{left_id: 1, right_id: 2}
       |> Ecto.put_meta(state: :loaded)
 
-    assert_raise ArgumentError, ~r/composite primary key/, fn ->
-      Subject.from_schema!(composite)
-    end
+    assert {:error, %InvalidValueError{reason: :composite_primary_key}} =
+             Subject.from_schema(composite)
   end
 
   test "structurally extracts sys_period.from" do
@@ -75,9 +71,8 @@ defmodule AuditLog.SubjectTest do
       %IntegerSchema{id: 42, sys_period: %{lower: @version_at}}
       |> Ecto.put_meta(state: :loaded)
 
-    assert_raise ArgumentError, ~r/sys_period must contain a DateTime :from/, fn ->
-      Subject.from_schema!(schema)
-    end
+    assert {:error, %InvalidValueError{reason: :invalid_sys_period}} =
+             Subject.from_schema(schema)
   end
 
   test "an explicit version takes precedence over a broken temporal period" do
@@ -98,8 +93,39 @@ defmodule AuditLog.SubjectTest do
   end
 
   test "rejects values that the primary key type cannot cast" do
-    assert_raise ArgumentError, ~r/cannot be cast/, fn ->
-      Subject.cast_id!(IntegerSchema, "not-an-integer")
-    end
+    assert {:error, %InvalidValueError{reason: :invalid_subject_id}} =
+             Subject.cast_id(IntegerSchema, "not-an-integer")
+  end
+
+  test "redacts schemas and rejected IDs from typed errors" do
+    secret = "synthetic-secret"
+    assert {:error, error} = Subject.cast_id(IntegerSchema, secret)
+
+    assert error.reason == :invalid_subject_id
+    refute Exception.message(error) =~ secret
+    refute inspect(error) =~ secret
+
+    assert {:error, schema_error} = Subject.cast_id(:not_a_schema, secret)
+    assert schema_error.reason == :invalid_schema
+    refute Exception.message(schema_error) =~ secret
+    refute inspect(schema_error) =~ secret
+
+    assert {:error, datetime_error} =
+             Subject.new("record", "1", version_at: secret)
+
+    assert datetime_error.reason == :invalid_datetime
+    refute Exception.message(datetime_error) =~ secret
+    refute inspect(datetime_error) =~ secret
+  end
+
+  test "rejects malformed and unknown options" do
+    assert {:error, %InvalidValueError{reason: :invalid_options}} =
+             Subject.new("record", 1, %{})
+
+    assert {:error, %InvalidValueError{reason: :invalid_options}} =
+             Subject.new("record", 1, [{:version_at, nil} | :tail])
+
+    assert {:error, %InvalidValueError{reason: :unknown_options}} =
+             Subject.new("record", 1, unknown: true)
   end
 end

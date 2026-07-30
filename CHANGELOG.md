@@ -2,10 +2,19 @@
 
 AuditLog follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Add tagged-error actor, context, and subject constructors with bang siblings.
+- Return typed, redacted boundary errors for invalid options and values.
+- Validate complete JSON metadata before repository insertion.
+- Keep duplicate event IDs in the documented non-bang changeset contract.
+- Use one scalar query form for actor and subject timelines.
+- Guard destructive test setup with an exact database-name check.
+
 ## 0.2.0
 
-- Breaking: order `AuditLog.record/5` and `AuditLog.record!/5` arguments as
-  repository, action, context, subject, and options.
+- Breaking: changed the `AuditLog.record/5` and `AuditLog.record!/5` argument
+  order to repository, action, context, subject, and options.
 
 ## 0.1.0
 

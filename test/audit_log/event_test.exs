@@ -31,6 +31,16 @@ defmodule AuditLog.EventTest do
     refute Ecto.Changeset.get_change(changeset, :occurred_at)
   end
 
+  test "metadata validation checks nested JSON values" do
+    valid = Event.changeset(%Event{}, %{metadata: %{nested: [%{"valid" => true}, nil]}})
+    invalid = Event.changeset(%Event{}, %{metadata: %{nested: [{:invalid, :tuple}]}})
+
+    assert errors_on(valid, :metadata) == []
+    assert errors_on(invalid, :metadata) != []
+    assert {_message, options} = invalid.errors[:metadata]
+    assert options[:reason] == :invalid_metadata
+  end
+
   defp errors_on(changeset, field) do
     for {message, _opts} <- Keyword.get_values(changeset.errors, field), do: message
   end

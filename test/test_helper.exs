@@ -1,8 +1,16 @@
 ExUnit.start()
 
-alias AuditLog.{Migration, Test.Repo}
+alias AuditLog.{Migration, Test.DatabaseSafety, Test.Repo}
 
 {:ok, _pid} = Repo.start_link()
+
+%{rows: [[database_name]]} =
+  Ecto.Adapters.SQL.query!(Repo, "SELECT current_database()")
+
+DatabaseSafety.assert_allowed!(
+  database_name,
+  Application.fetch_env!(:audit_log, :test_database_name)
+)
 
 Ecto.Adapters.SQL.query!(Repo, "DROP TABLE IF EXISTS audit_events")
 Ecto.Adapters.SQL.query!(Repo, "DROP FUNCTION IF EXISTS audit_log_prevent_mutation()")
@@ -20,7 +28,7 @@ Ecto.Adapters.SQL.query!(
   """
 )
 
-for statement <- Migration.__statements__(:up) do
+for statement <- Migration.__statements__(:up, prefix: nil) do
   Ecto.Adapters.SQL.query!(Repo, statement)
 end
 

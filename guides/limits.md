@@ -7,7 +7,7 @@ missing event from a changed row. SQL consoles, migrations, ETL jobs,
 replication workers, and forgotten code paths can change data without producing
 an event.
 
-This is a semantic audit log, not exhaustive database provenance.
+AuditLog provides semantic audit logging, not exhaustive database provenance.
 
 ## Atomicity stops at the database boundary
 
@@ -34,19 +34,20 @@ not prove that one event caused another.
 
 ## Snapshots can become sensitive or stale
 
-Actor labels and reasons preserve what an operator supplied at the time. They
-can become stale after a rename. They can also contain personal or sensitive
-data and may need their own access and retention policy.
+Actor labels and reasons are snapshots, not live references. Later changes do
+not update them. They can contain personal or sensitive data and may need their
+own access and retention policy.
 
-JSON metadata weakens schema guarantees. Keep it small, bounded, and limited to
+JSON metadata weakens schema guarantees. AuditLog does not enforce a metadata
+size limit. The application must set and enforce that limit and store only
 queryable facts. Do not store complete row images, credentials, access tokens,
-or large payloads.
+or unbounded payloads.
 
-## Every event maintains four indexes
+## Index maintenance adds write and storage cost
 
-The table maintains subject, actor, correlation, and global timeline indexes.
-Each index serves a documented query path, but all four amplify event writes
-and consume storage. Measure the cost at the application's actual event rate.
+Every insert updates the indexes created by `AuditLog.Migration` and consumes
+storage. Measure that cost at the application's actual event rate. Inspect the
+migration SQL when an exact index inventory matters.
 
 Do not add broad JSON, action, reason, or causation indexes without a measured
 query that needs them.
@@ -76,9 +77,10 @@ Before production use, define:
 - who may read actor labels, reasons, and metadata;
 - how long each class of event must remain;
 - how backups and restores preserve the table and `ALWAYS` trigger state;
-- how destructive retention work is reviewed, tested, and recorded;
-- how to verify the trigger after replication or restore; and
-- how application traffic is stopped during destructive maintenance.
+- who must review, test, and record destructive retention work;
+- who must verify the trigger after replication or restore, and how; and
+- who must stop application traffic during destructive maintenance, and how.
 
-Removing events changes the audit record permanently. Test retention and restore
-procedures against a production-shaped copy before relying on them.
+Removing events changes the audit record permanently. Test retention and
+restore procedures against a copy that reproduces the production data volume
+and PostgreSQL configuration before relying on them.

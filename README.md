@@ -17,43 +17,44 @@ from changesets or database writes.
 Write the domain change and its event in the same database transaction:
 
 ```elixir
-actor =
-  AuditLog.Actor.new!("user", current_user.id,
-    label: current_user.email
-  )
+with {:ok, actor} <-
+       AuditLog.Actor.new("user", current_user.id,
+         label: current_user.email
+       ),
+     {:ok, context} <-
+       AuditLog.Context.new(actor,
+         correlation_id: request_id
+       ) do
+  Repo.transaction(fn ->
+    shareholder =
+      shareholder
+      |> Shareholder.changeset(%{address: corrected_address})
+      |> Repo.update!()
 
-context =
-  AuditLog.Context.new(actor,
-    correlation_id: request_id
-  )
-
-Repo.transaction(fn ->
-  shareholder =
-    shareholder
-    |> Shareholder.changeset(%{address: corrected_address})
-    |> Repo.update!()
-
-  subject =
-    AuditLog.Subject.from_schema!(shareholder,
-      type: "shareholder"
-    )
-
-  AuditLog.record!(
-    Repo,
-    "shareholder.address_corrected",
-    context,
-    subject,
-    reason: "Corrected from the signed source document",
-    metadata: %{fields: ["address"]}
-  )
-
-  shareholder
-end)
+    with {:ok, subject} <-
+           AuditLog.Subject.from_schema(shareholder,
+             type: "shareholder"
+           ),
+         {:ok, _event} <-
+           AuditLog.record(
+             Repo,
+             "shareholder.address_corrected",
+             context,
+             subject,
+             reason: "Corrected from the signed source document",
+             metadata: %{fields: ["address"]}
+           ) do
+      shareholder
+    else
+      {:error, error} -> Repo.rollback(error)
+    end
+  end)
+end
 ```
 
 The transaction commits or rolls back both writes. AuditLog does not start a
-hidden transaction. If an application path omits `record/5`, no audit event is
-created.
+hidden transaction. AuditLog creates no audit event when an application path
+omits `record/5`.
 
 ## Requirements
 
@@ -64,8 +65,9 @@ AuditLog supports:
 - Postgrex 0.19 or later, before 1.0; and
 - PostgreSQL.
 
-The CI matrix tests PostgreSQL 14, 16, and 17. AuditLog uses PostgreSQL-specific
-SQL and does not support other Ecto adapters.
+The CI workflow defines the PostgreSQL versions tested for each supported
+Elixir and Ecto SQL combination. AuditLog uses PostgreSQL-specific SQL and does
+not support other Ecto adapters.
 
 ## Installation
 
@@ -74,7 +76,7 @@ Add `audit_log` to `mix.exs`:
 ```elixir
 def deps do
   [
-    {:audit_log, "~> 0.1.0"}
+    {:audit_log, "~> 0.2.0"}
   ]
 end
 ```
@@ -121,39 +123,41 @@ AuditLog stores one append-only `audit_events` row for each event:
 | `metadata` | Small JSON object containing application-owned facts |
 | `occurred_at` | PostgreSQL transaction start time |
 
-Actor and subject identifiers are stored as text and have no foreign keys.
-They remain meaningful after an application deletes or renames the source
-record.
+AuditLog stores actor and subject identifiers as text, without foreign keys.
+Deleting or renaming a source record leaves the identifier on an existing
+event unchanged.
 
 ### Actors
 
 An actor is a durable snapshot, not a join to a user table:
 
 ```elixir
-user = AuditLog.Actor.new!("user", user.id, label: user.email)
-worker = AuditLog.Actor.new!("service", "billing-worker")
+{:ok, user_actor} = AuditLog.Actor.new("user", user.id, label: user.email)
+{:ok, worker_actor} = AuditLog.Actor.new("service", "billing-worker")
 ```
 
 The application owns actor types and identifiers. The optional label records
-what an operator would have recognised when the event occurred.
+what an operator would have recognised when the event occurred. `new/3`
+returns `{:ok, actor}` or a matchable `AuditLog.InvalidValueError`. Use
+`new!/3` only when invalid programmer-owned input is exceptional.
 
 ### Subjects
 
 A subject identifies the affected business object:
 
 ```elixir
-subject = AuditLog.Subject.new!("invoice", invoice.id)
+{:ok, subject} = AuditLog.Subject.new("invoice", invoice.id)
 
-subject =
-  AuditLog.Subject.from_schema!(invoice,
+{:ok, subject} =
+  AuditLog.Subject.from_schema(invoice,
     type: "invoice"
   )
 ```
 
-`AuditLog.Subject.from_schema!/2` accepts a loaded or deleted Ecto struct with
-one primary key. It rejects missing and composite keys instead of inventing an
-identity. Use an explicit type when a future table rename must not change the
-subject type.
+`AuditLog.Subject.from_schema/2` accepts a loaded or deleted Ecto struct whose
+schema has one primary key. It rejects a nil primary-key value and schemas with
+no primary key or a composite primary key. Use an explicit type when a future
+table rename must not change the subject type.
 
 ### Context
 
@@ -173,10 +177,10 @@ For follow-up work, retain the correlation ID but identify the actor that
 performs the new action:
 
 ```elixir
-child_context =
+{:ok, child_context} =
   AuditLog.Context.child(
     parent_context,
-    AuditLog.Actor.new!("service", "billing-worker"),
+    worker_actor,
     causing_event
   )
 ```
@@ -184,9 +188,9 @@ child_context =
 Event metadata shallowly overrides context metadata:
 
 ```elixir
-context = AuditLog.Context.new(actor, metadata: %{tenant: "acme"})
+{:ok, context} = AuditLog.Context.new(actor, metadata: %{tenant: "acme"})
 
-AuditLog.record!(
+AuditLog.record(
   Repo,
   "invoice.sent",
   context,
@@ -195,8 +199,9 @@ AuditLog.record!(
 )
 ```
 
-Keep metadata small and bounded. Do not store complete records, secrets, access
-tokens, request bodies, or unbounded payloads.
+AuditLog does not enforce a metadata size limit. The application must set and
+enforce that limit. Do not store complete records, secrets, access tokens,
+request bodies, or unbounded payloads.
 
 `reason` is optional operator prose. AuditLog preserves a non-empty reason
 verbatim and converts an empty or whitespace-only reason to `nil`. Application
@@ -204,9 +209,10 @@ logic should use `action`; it should never parse `reason`.
 
 ## Transactions and Ecto.Multi
 
-`AuditLog.record/5` returns the result of `Repo.insert/2`.
-`AuditLog.record!/5` returns the event or raises the corresponding Ecto
-exception. Neither function starts a transaction.
+`AuditLog.record/5` returns `{:ok, event}`, an Ecto changeset error, or a
+matchable `AuditLog.InvalidValueError` for rejected boundary input.
+`AuditLog.record!/5` returns the event or raises the corresponding validation,
+constraint, or boundary exception. Neither function starts a transaction.
 
 Use `Ecto.Multi.run/3` when the subject depends on an earlier operation:
 
@@ -214,18 +220,18 @@ Use `Ecto.Multi.run/3` when the subject depends on an earlier operation:
 Ecto.Multi.new()
 |> Ecto.Multi.update(:shareholder, changeset)
 |> Ecto.Multi.run(:audit_event, fn repo, %{shareholder: shareholder} ->
-  subject =
-    AuditLog.Subject.from_schema!(shareholder,
-      type: "shareholder"
+  with {:ok, subject} <-
+         AuditLog.Subject.from_schema(shareholder,
+           type: "shareholder"
+         ) do
+    AuditLog.record(
+      repo,
+      "shareholder.address_corrected",
+      context,
+      subject,
+      reason: reason
     )
-
-  AuditLog.record(
-    repo,
-    "shareholder.address_corrected",
-    context,
-    subject,
-    reason: reason
-  )
+  end
 end)
 |> Repo.transaction()
 ```
@@ -256,31 +262,31 @@ success would corrupt the audit record.
 
 ```elixir
 events =
-  subject
-  |> AuditLog.Query.for_subject(order: :desc)
+  AuditLog.Query.for_subject(subject.type, subject.id, order: :desc)
   |> where([event], event.action in ^visible_actions)
   |> limit(50)
   |> Repo.all()
 ```
 
-The helpers query by subject, actor, correlation UUID, or a half-open
-`[from, to)` time window. Every query orders by `occurred_at, id`. The UUID
-provides a stable display tie-breaker for events in one transaction; UUID order
-does not prove insertion or causal order.
+Subject and actor filters accept the application-owned type and identifier as
+separate scalar arguments. The other helpers query by correlation UUID or a
+half-open `[from, to)` time window. Every query orders by `occurred_at, id`.
+The UUID provides a stable display tie-breaker for events in one transaction;
+UUID order does not prove insertion or causal order.
 
-Use `AuditLog.Subject.cast_id!/2` before querying an application schema whose
+Use `AuditLog.Subject.cast_id/2` before querying an application schema whose
 primary key is not text:
 
 ```elixir
-shareholder_id =
-  AuditLog.Subject.cast_id!(Shareholder, event.subject_id)
+{:ok, shareholder_id} =
+  AuditLog.Subject.cast_id(Shareholder, event.subject_id)
 ```
 
 ## Temporal subjects
 
 AuditLog can link an event to an exact row version without depending on a
 temporal-table library. For a compatible schema,
-`AuditLog.Subject.from_schema!/2` reads `sys_period.from` into
+`AuditLog.Subject.from_schema/2` reads `sys_period.from` into
 `subject_version_at`.
 
 That boundary identifies the affected row version. `occurred_at` does not: it

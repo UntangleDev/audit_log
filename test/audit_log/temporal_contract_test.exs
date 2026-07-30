@@ -31,7 +31,7 @@ defmodule AuditLog.TemporalContractTest do
       AuditLog.record!(
         Repo,
         "record.updated",
-        Context.new(Actor.new!("user", 1)),
+        Context.new!(Actor.new!("user", 1)),
         subject
       )
 

@@ -1,6 +1,7 @@
 defmodule AuditLog.Context do
   @moduledoc """
-  Explicit actor, correlation, causation, and shared metadata for audit events.
+  An audit context carries an explicit actor, correlation ID, causation ID, and
+  shared event metadata.
 
   A context is ordinary immutable data with no process- or connection-local
   state. Pass it through functions and tasks. Across a serialization boundary,
@@ -20,7 +21,9 @@ defmodule AuditLog.Context do
         }
 
   @doc """
-  Creates a context, generating a correlation UUID unless one is supplied.
+  Validates an actor and creates a context.
+
+  If the caller omits `:correlation_id`, `new/2` generates a correlation UUID.
 
   ## Options
 
@@ -29,50 +32,111 @@ defmodule AuditLog.Context do
     * `:causation_id` - optional UUID of the event that caused later work
     * `:metadata` - JSON-object map inherited by events
   """
-  @spec new(Actor.t(), keyword()) :: t()
-  def new(%Actor{} = actor, opts \\ []) do
-    opts =
-      Keyword.validate!(opts,
-        correlation_id: Ecto.UUID.generate(),
-        causation_id: nil,
-        metadata: %{}
-      )
+  @spec new(Actor.t(), keyword()) ::
+          {:ok, t()} | {:error, AuditLog.InvalidValueError.t()}
+  def new(actor, opts \\ [])
 
-    %__MODULE__{
-      actor: actor,
-      correlation_id: Value.uuid!(opts[:correlation_id], :correlation_id),
-      causation_id: optional_uuid!(opts[:causation_id], :causation_id),
-      metadata: Value.metadata!(opts[:metadata])
-    }
+  def new(%Actor{} = actor, opts) do
+    with {:ok, opts} <- Value.options(opts, [:correlation_id, :causation_id, :metadata]),
+         {:ok, actor} <- Actor.new(actor.type, actor.id, label: actor.label),
+         {:ok, correlation_id} <- correlation_id(opts),
+         {:ok, causation_id} <-
+           optional_uuid(Keyword.get(opts, :causation_id), :causation_id),
+         {:ok, metadata} <- Value.metadata(Keyword.get(opts, :metadata, %{})) do
+      {:ok,
+       %__MODULE__{
+         actor: actor,
+         correlation_id: correlation_id,
+         causation_id: causation_id,
+         metadata: metadata
+       }}
+    end
+  end
+
+  def new(_actor, _opts),
+    do: {:error, AuditLog.InvalidValueError.new(:invalid_actor, :actor)}
+
+  @doc """
+  Creates a context or raises `AuditLog.InvalidValueError`.
+
+  Use this function only when invalid input is exceptional. Use `new/2` when
+  rebuilding a context from serialized runtime data.
+  """
+  @spec new!(Actor.t(), keyword()) :: t()
+  def new!(actor, opts \\ []) do
+    actor
+    |> new(opts)
+    |> Value.unwrap!()
   end
 
   @doc """
-  Creates a context for follow-up work.
+  Validates and creates a context for follow-up work.
 
-  The parent correlation is retained, the explicitly supplied actor performs
-  the child action, and `causing_event` may be an event struct or UUID. Parent
-  metadata is inherited unless `:metadata` is supplied.
+  `child/4` retains the parent correlation ID, assigns the supplied actor, and
+  accepts an event struct or UUID as `causing_event`. It inherits the parent
+  metadata unless the caller supplies `:metadata`.
 
   This function does not mutate the parent context.
   """
-  @spec child(t(), Actor.t(), AuditLog.Event.t() | Ecto.UUID.t(), keyword()) :: t()
-  def child(%__MODULE__{} = parent, %Actor{} = actor, causing_event, opts \\ []) do
-    opts = Keyword.validate!(opts, metadata: parent.metadata)
+  @spec child(t(), Actor.t(), AuditLog.Event.t() | Ecto.UUID.t(), keyword()) ::
+          {:ok, t()} | {:error, AuditLog.InvalidValueError.t()}
+  def child(parent, actor, causing_event, opts \\ [])
 
-    %__MODULE__{
-      actor: actor,
-      correlation_id: Value.uuid!(parent.correlation_id, :correlation_id),
-      causation_id: causing_event_id!(causing_event),
-      metadata: Value.metadata!(opts[:metadata])
-    }
+  def child(%__MODULE__{} = parent, %Actor{} = actor, causing_event, opts) do
+    with {:ok, opts} <- Value.options(opts, [:metadata]),
+         {:ok, parent} <-
+           new(parent.actor,
+             correlation_id: parent.correlation_id,
+             causation_id: parent.causation_id,
+             metadata: parent.metadata
+           ),
+         {:ok, actor} <- Actor.new(actor.type, actor.id, label: actor.label),
+         {:ok, causation_id} <- causing_event_id(causing_event),
+         {:ok, metadata} <-
+           Value.metadata(Keyword.get(opts, :metadata, parent.metadata)) do
+      {:ok,
+       %__MODULE__{
+         actor: actor,
+         correlation_id: parent.correlation_id,
+         causation_id: causation_id,
+         metadata: metadata
+       }}
+    end
   end
 
-  defp causing_event_id!(%{__struct__: AuditLog.Event, id: id}) do
-    Value.uuid!(id, :causation_id)
+  def child(%__MODULE__{}, _actor, _causing_event, _opts),
+    do: {:error, AuditLog.InvalidValueError.new(:invalid_actor, :actor)}
+
+  def child(_parent, _actor, _causing_event, _opts),
+    do: {:error, AuditLog.InvalidValueError.new(:invalid_context, :context)}
+
+  @doc """
+  Creates a child context or raises `AuditLog.InvalidValueError`.
+
+  Use `child/4` when the caller can recover from malformed runtime data.
+  """
+  @spec child!(t(), Actor.t(), AuditLog.Event.t() | Ecto.UUID.t(), keyword()) :: t()
+  def child!(parent, actor, causing_event, opts \\ []) do
+    parent
+    |> child(actor, causing_event, opts)
+    |> Value.unwrap!()
   end
 
-  defp causing_event_id!(uuid), do: Value.uuid!(uuid, :causation_id)
+  defp correlation_id(opts) do
+    case Keyword.fetch(opts, :correlation_id) do
+      {:ok, correlation_id} -> Value.uuid(correlation_id, :correlation_id)
+      :error -> {:ok, Ecto.UUID.generate()}
+    end
+  end
 
-  defp optional_uuid!(nil, _field), do: nil
-  defp optional_uuid!(uuid, field), do: Value.uuid!(uuid, field)
+  defp causing_event_id(%{__struct__: AuditLog.Event, id: nil}),
+    do: {:error, AuditLog.InvalidValueError.new(:unpersisted_event, :causation_id)}
+
+  defp causing_event_id(%{__struct__: AuditLog.Event, id: id}),
+    do: Value.uuid(id, :causation_id)
+
+  defp causing_event_id(uuid), do: Value.uuid(uuid, :causation_id)
+
+  defp optional_uuid(nil, _field), do: {:ok, nil}
+  defp optional_uuid(uuid, field), do: Value.uuid(uuid, field)
 end

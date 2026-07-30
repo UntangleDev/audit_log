@@ -1,6 +1,6 @@
 defmodule AuditLog.Query do
   @moduledoc """
-  Composable Ecto queries for audit timelines.
+  Builds composable Ecto queries for audit timelines.
 
   Every helper returns an `%Ecto.Query{}` and uses `occurred_at, id` for a
   deterministic display order. UUID order is only a tie-breaker; it does not
@@ -9,12 +9,16 @@ defmodule AuditLog.Query do
   All helpers accept:
 
     * `:order` - `:desc` by default, or `:asc`
-    * `:prefix` - optional PostgreSQL schema prefix
+    * `:prefix` - optional PostgreSQL schema prefix matching
+      `[a-z_][a-z0-9_]*`
+
+  Invalid values and option containers raise `AuditLog.InvalidValueError`
+  before Ecto builds the query.
   """
 
   import Ecto.Query
 
-  alias AuditLog.{Actor, Event, Subject, Value}
+  alias AuditLog.{Actor, Event, InvalidValueError, Subject, Value}
 
   @doc "Returns the complete event timeline."
   @spec all(keyword()) :: Ecto.Query.t()
@@ -32,22 +36,12 @@ defmodule AuditLog.Query do
   @doc """
   Filters the timeline to one subject.
 
-  The filter includes both subject type and ID.
-  """
-  @spec for_subject(Subject.t(), keyword()) :: Ecto.Query.t()
-  def for_subject(subject, opts \\ [])
-
-  def for_subject(%Subject{} = subject, opts) when is_list(opts) do
-    subject_filter(subject.type, subject.id, opts)
-  end
-
-  @doc """
-  Filters the timeline to an explicit subject type and identifier.
-
-  The type and ID are normalized in the same way as `AuditLog.Subject.new!/3`.
+  The public representation is an explicit application-owned subject type and
+  identifier. The filter includes and normalizes both values. Invalid values
+  raise `AuditLog.InvalidValueError`.
   """
   @spec for_subject(String.Chars.t(), String.Chars.t(), keyword()) :: Ecto.Query.t()
-  def for_subject(type, id, opts) when is_list(opts) do
+  def for_subject(type, id, opts \\ []) do
     subject = Subject.new!(type, id)
     subject_filter(subject.type, subject.id, opts)
   end
@@ -55,22 +49,12 @@ defmodule AuditLog.Query do
   @doc """
   Filters the timeline to one actor.
 
-  The filter includes both actor type and ID.
-  """
-  @spec for_actor(Actor.t(), keyword()) :: Ecto.Query.t()
-  def for_actor(actor, opts \\ [])
-
-  def for_actor(%Actor{} = actor, opts) when is_list(opts) do
-    actor_filter(actor.type, actor.id, opts)
-  end
-
-  @doc """
-  Filters the timeline to an explicit actor type and identifier.
-
-  The type and ID are normalized in the same way as `AuditLog.Actor.new!/3`.
+  The public representation is an explicit application-owned actor type and
+  identifier. The filter includes and normalizes both values. Invalid values
+  raise `AuditLog.InvalidValueError`.
   """
   @spec for_actor(String.Chars.t(), String.Chars.t(), keyword()) :: Ecto.Query.t()
-  def for_actor(type, id, opts) when is_list(opts) do
+  def for_actor(type, id, opts \\ []) do
     actor = Actor.new!(type, id)
     actor_filter(actor.type, actor.id, opts)
   end
@@ -97,9 +81,7 @@ defmodule AuditLog.Query do
     to = Value.datetime!(to, :to)
 
     if DateTime.compare(from, to) != :lt do
-      raise ArgumentError,
-            "audit event window requires from < to, got: " <>
-              "#{inspect(from)} and #{inspect(to)}"
+      raise InvalidValueError.new(:invalid_time_window, :window)
     end
 
     opts
@@ -126,14 +108,14 @@ defmodule AuditLog.Query do
   end
 
   defp query_options!(opts) do
-    opts = Keyword.validate!(opts, order: :desc, prefix: nil)
-    order = opts[:order]
+    opts = Value.options!(opts, [:order, :prefix])
+    order = Keyword.get(opts, :order, :desc)
 
     unless order in [:asc, :desc] do
-      raise ArgumentError, "order must be :asc or :desc, got: #{inspect(order)}"
+      raise InvalidValueError.new(:invalid_order, :order)
     end
 
-    {order, opts[:prefix]}
+    {order, Value.prefix!(Keyword.get(opts, :prefix), :prefix)}
   end
 
   defp with_prefix(query, nil), do: query

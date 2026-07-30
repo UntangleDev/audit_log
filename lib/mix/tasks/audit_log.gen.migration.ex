@@ -11,7 +11,7 @@ defmodule Mix.Tasks.AuditLog.Gen.Migration do
       mix audit_log.gen.migration
       mix audit_log.gen.migration -r MyApp.Repo
 
-  Options are passed to `mix ecto.gen.migration`. For example, use
+  The task passes all options to `mix ecto.gen.migration`. For example, use
   `--migrations-path` to select a custom directory.
 
   The generated migration calls `AuditLog.Migration.up/1` and
@@ -20,6 +20,7 @@ defmodule Mix.Tasks.AuditLog.Gen.Migration do
   """
 
   @impl Mix.Task
+  @spec run([String.t()]) :: :ok
   def run(ecto_args) do
     paths =
       GenMigration.run([
@@ -53,7 +54,11 @@ defmodule Mix.Tasks.AuditLog.Gen.Migration do
       )
 
     if migration == generated do
-      Mix.raise("could not identify the generated migration body in #{path}")
+      Mix.raise(
+        "could not identify the generated migration body; " <>
+          "inspect the generated Ecto migration and add AuditLog.Migration.up/1 " <>
+          "and AuditLog.Migration.down/1 manually"
+      )
     end
 
     File.write!(path, migration)

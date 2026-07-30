@@ -1,6 +1,6 @@
 defmodule AuditLog.Event do
   @moduledoc """
-  The stored representation of one semantic audit event.
+  Defines the stored representation of one semantic audit event.
 
   Construct events through `AuditLog.record/5` or `AuditLog.record!/5`.
 
@@ -17,6 +17,8 @@ defmodule AuditLog.Event do
   use Ecto.Schema
 
   import Ecto.Changeset
+
+  alias AuditLog.Value
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @timestamps_opts []
@@ -77,7 +79,14 @@ defmodule AuditLog.Event do
     :metadata
   ]
 
-  @doc false
+  @doc """
+  Builds the insert changeset used by `AuditLog.record/5`.
+
+  Callers should record events through `AuditLog`; this function remains
+  public so Ecto can report field and constraint errors in the standard
+  changeset shape. PostgreSQL, not this changeset, supplies `occurred_at`.
+  """
+  @spec changeset(struct(), map()) :: Ecto.Changeset.t()
   def changeset(event, attrs) do
     event
     |> cast(attrs, @fields)
@@ -98,6 +107,7 @@ defmodule AuditLog.Event do
     |> check_constraint(:subject_id, name: :audit_events_subject_id_not_blank)
     |> check_constraint(:reason, name: :audit_events_reason_not_blank)
     |> check_constraint(:metadata, name: :audit_events_metadata_object)
+    |> unique_constraint(:id, name: :audit_events_pkey)
   end
 
   defp validate_not_blank(changeset, fields) do
@@ -114,10 +124,12 @@ defmodule AuditLog.Event do
 
   defp validate_metadata_object(changeset) do
     validate_change(changeset, :metadata, fn :metadata, value ->
-      if is_map(value) and not is_struct(value) do
-        []
-      else
-        [metadata: "must be a JSON object"]
+      case Value.metadata(value) do
+        {:ok, _metadata} ->
+          []
+
+        {:error, error} ->
+          [metadata: {error.message, validation: :json_object, reason: error.reason}]
       end
     end)
   end

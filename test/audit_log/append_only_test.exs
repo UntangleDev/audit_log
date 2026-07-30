@@ -19,7 +19,7 @@ defmodule AuditLog.AppendOnlyTest do
     assert error.postgres.pg_code == "55000"
 
     assert Exception.message(error) =~
-             "audit_events is append-only; UPDATE and DELETE are not allowed"
+             "UPDATE and DELETE are not allowed; insert a corrective event instead"
   end
 
   test "direct DELETE is rejected with SQLSTATE 55000" do
@@ -114,7 +114,7 @@ defmodule AuditLog.AppendOnlyTest do
     AuditLog.record!(
       Repo,
       "record.created",
-      Context.new(Actor.new!("user", 1)),
+      Context.new!(Actor.new!("user", 1)),
       Subject.new!("record", 1)
     )
   end

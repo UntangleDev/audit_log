@@ -6,19 +6,19 @@ companion packages that translate framework data into explicit
 
 ## Phoenix scope adapter
 
-Build `audit_log_phoenix` as a separate package after the core API
-stabilises.
+Build `audit_log_phoenix` as a separate package only after the core API
+stabilises. This roadmap does not yet define the stability criterion.
 
-Phoenix scopes are a good boundary for audit context because applications
-already pass them explicitly to context functions. The adapter should automate
-context construction at that boundary. It must not hide context in the process
-dictionary, make `record!/5` inspect the current connection, or infer business
-actions from routes and HTTP methods.
+Use Phoenix scopes as the audit-context boundary because applications already
+pass them explicitly to context functions. The adapter must construct the
+context at that boundary. It must not hide context in the process dictionary,
+make `record!/5` inspect the current connection, or infer business actions from
+routes and HTTP methods.
 
 ### Scope mapping
 
 Phoenix scopes are application-defined and have no universal actor shape. The
-adapter should require an application mapper:
+adapter must require an application mapper:
 
 ```elixir
 defmodule MyApp.AuditScope do
@@ -29,7 +29,7 @@ defmodule MyApp.AuditScope do
 
   @impl true
   def actor(%Scope{user: user}) do
-    Actor.new!("user", user.id, label: user.email)
+    Actor.new("user", user.id, label: user.email)
   end
 
   @impl true
@@ -44,7 +44,7 @@ tenant metadata. The adapter must not guess them from arbitrary structs.
 
 ### Controller requests
 
-A Plug should build one context per HTTP request and store it under a
+A Plug must build one context per HTTP request and store it under a
 library-prefixed `conn.private` key:
 
 ```elixir
@@ -56,7 +56,8 @@ plug AuditLogPhoenix.Plug,
   router: MyAppWeb.Router
 ```
 
-Controllers and application contexts would retrieve and pass it explicitly:
+Controllers and application contexts must retrieve and pass the context
+explicitly:
 
 ```elixir
 context = AuditLogPhoenix.context!(conn)
@@ -68,7 +69,7 @@ chooses the action, subject, reason, and transaction boundary.
 
 ### Safe request metadata
 
-Collect a small allowlist by default:
+By default, the Plug must collect only:
 
 - request method;
 - matched route pattern rather than the raw path;
@@ -77,9 +78,9 @@ Collect a small allowlist by default:
 - metadata returned by the application scope mapper.
 
 Do not collect parameters, request bodies, query strings, cookies, sessions,
-arbitrary headers, authorization values, or full URLs. IP addresses and user
-agents should be explicit opt-ins because they may be sensitive, misleading, or
-unbounded.
+arbitrary headers, authorization values, or full URLs. Require applications to
+opt in before collecting IP addresses or user agents because those values may
+be sensitive, misleading, or unbounded.
 
 The Plug request ID belongs in metadata. It is not necessarily a UUID and
 therefore cannot automatically become the audit correlation ID. Generate one
@@ -88,10 +89,11 @@ validated UUID.
 
 ### LiveView
 
-A LiveView mount is not one business operation. Reusing its context for the
-socket's lifetime would group unrelated actions under one correlation ID.
+A LiveView process can handle several business operations after mount. Reusing
+one context for the socket's lifetime would group unrelated actions under one
+correlation ID.
 
-The first LiveView API should construct one context for each state-changing
+The first LiveView API must construct one context for each state-changing
 client event:
 
 ```elixir
@@ -101,15 +103,15 @@ context =
   )
 ```
 
-The context should use the actor from `socket.assigns.current_scope`, generate a
+The context must use the actor from `socket.assigns.current_scope`, generate a
 new correlation UUID, and record the LiveView module and client event in
-metadata. Hook-based assignment can follow only if tests prove that context
-never leaks between events.
+metadata. Add hook-based assignment only if tests show that every tested event
+and socket receives an isolated context.
 
 ### Asynchronous follow-up work
 
 Jobs must continue to use `Context.child/4` with the service actor that performs
-the work. They should preserve the originating correlation ID and record the
+the work. They must preserve the originating correlation ID and record the
 causing event ID. Attributing later service work to the initiating web user
 would be false.
 

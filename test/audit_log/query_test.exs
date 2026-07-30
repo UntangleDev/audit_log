@@ -1,7 +1,7 @@
 defmodule AuditLog.QueryTest do
   use AuditLog.Test.DataCase, async: true
 
-  alias AuditLog.{Actor, Context, Event, Query, Subject}
+  alias AuditLog.{Actor, Context, Event, InvalidValueError, Query, Subject}
 
   @from ~U[2026-07-27 10:00:00.000000Z]
   @middle ~U[2026-07-27 11:00:00.000000Z]
@@ -13,7 +13,7 @@ defmodule AuditLog.QueryTest do
     insert!("company.changed", context, Subject.new!("company", 7))
 
     assert [%Event{action: "shareholder.changed"}] =
-             Query.for_subject(Subject.new!("shareholder", 7))
+             Query.for_subject("shareholder", 7)
              |> Repo.all()
 
     assert [%Event{action: "company.changed"}] =
@@ -27,7 +27,7 @@ defmodule AuditLog.QueryTest do
     insert!("service.changed", context("service", 7), subject)
 
     assert [%Event{action: "user.changed"}] =
-             Query.for_actor(Actor.new!("user", 7))
+             Query.for_actor("user", 7)
              |> Repo.all()
 
     assert [%Event{action: "service.changed"}] =
@@ -85,8 +85,7 @@ defmodule AuditLog.QueryTest do
     insert!("record.deleted", actor, Subject.new!("record", 2))
 
     query =
-      actor.actor
-      |> Query.for_actor()
+      Query.for_actor(actor.actor.type, actor.actor.id)
       |> where([event], event.action == "record.deleted")
       |> select([event], event.subject_id)
       |> limit(1)
@@ -99,21 +98,58 @@ defmodule AuditLog.QueryTest do
   end
 
   test "invalid order, UUID, and time windows raise precise errors" do
-    assert_raise ArgumentError, ~r/order must be :asc or :desc/, fn ->
-      Query.all(order: :sideways)
+    error =
+      assert_raise InvalidValueError, fn ->
+        Query.all(order: :sideways)
+      end
+
+    assert error.reason == :invalid_order
+
+    error =
+      assert_raise InvalidValueError, fn ->
+        Query.for_correlation("bad")
+      end
+
+    assert error.reason == :invalid_uuid
+
+    error =
+      assert_raise InvalidValueError, fn ->
+        Query.between(@to, @from)
+      end
+
+    assert error.reason == :invalid_time_window
+  end
+
+  test "rejects malformed, duplicate, and unknown options intentionally" do
+    for options <- [%{}, [{:order, :asc}, {:order, :desc}], [{:order, :asc} | :tail]] do
+      assert_raise InvalidValueError, fn ->
+        Query.all(options)
+      end
     end
 
-    assert_raise ArgumentError, ~r/correlation_id must be a valid UUID/, fn ->
-      Query.for_correlation("bad")
-    end
+    error =
+      assert_raise InvalidValueError, fn ->
+        Query.all(unknown: true)
+      end
 
-    assert_raise ArgumentError, ~r/requires from < to/, fn ->
-      Query.between(@to, @from)
-    end
+    assert error.reason == :unknown_options
+  end
+
+  test "query errors do not retain rejected values" do
+    secret = "synthetic-secret"
+
+    error =
+      assert_raise InvalidValueError, fn ->
+        Query.all(prefix: secret)
+      end
+
+    assert error.reason == :invalid_prefix
+    refute Exception.message(error) =~ secret
+    refute inspect(error) =~ secret
   end
 
   defp context(type, id) do
-    Context.new(Actor.new!(type, id))
+    Context.new!(Actor.new!(type, id))
   end
 
   defp insert!(action, context, subject) do

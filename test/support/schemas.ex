@@ -1,4 +1,7 @@
+# Supplies deliberately varied Ecto primary-key and temporal shapes for tests.
 defmodule AuditLog.Test.IntegerSchema do
+  @moduledoc false
+
   use Ecto.Schema
 
   schema "integer_subjects" do
@@ -7,7 +10,10 @@ defmodule AuditLog.Test.IntegerSchema do
   end
 end
 
+# Supplies a binary UUID primary key for subject-ID casting tests.
 defmodule AuditLog.Test.UUIDSchema do
+  @moduledoc false
+
   use Ecto.Schema
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -16,7 +22,10 @@ defmodule AuditLog.Test.UUIDSchema do
   end
 end
 
+# Supplies a caller-owned string primary key for subject-ID casting tests.
 defmodule AuditLog.Test.StringSchema do
+  @moduledoc false
+
   use Ecto.Schema
 
   @primary_key {:id, :string, autogenerate: false}
@@ -25,7 +34,10 @@ defmodule AuditLog.Test.StringSchema do
   end
 end
 
+# Supplies the missing-primary-key boundary used by subject validation tests.
 defmodule AuditLog.Test.NoPrimaryKeySchema do
+  @moduledoc false
+
   use Ecto.Schema
 
   @primary_key false
@@ -34,7 +46,10 @@ defmodule AuditLog.Test.NoPrimaryKeySchema do
   end
 end
 
+# Supplies the unsupported composite-key boundary used by subject tests.
 defmodule AuditLog.Test.CompositeSchema do
+  @moduledoc false
+
   use Ecto.Schema
 
   @primary_key false

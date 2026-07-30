@@ -1,7 +1,7 @@
 defmodule AuditLog.WriteTest do
   use AuditLog.Test.DataCase, async: true
 
-  alias AuditLog.{Actor, Context, Event, Subject}
+  alias AuditLog.{Actor, Context, Event, InvalidValueError, Subject}
   alias AuditLog.Test.DomainRecord
 
   @version_at ~U[2026-07-27 12:34:56.123456Z]
@@ -10,7 +10,7 @@ defmodule AuditLog.WriteTest do
     actor = Actor.new!("user", 42, label: "ada@example.com")
 
     context =
-      Context.new(actor,
+      Context.new!(actor,
         causation_id: Ecto.UUID.generate(),
         metadata: %{tenant: "acme", source: "request"}
       )
@@ -79,7 +79,7 @@ defmodule AuditLog.WriteTest do
     assert Repo.get!(Event, event.id, prefix: "audit_tenant").id == event.id
   end
 
-  test "caller-supplied event UUID is preserved and reuse raises" do
+  test "caller-supplied event UUID preserves non-bang and bang contracts on reuse" do
     id = Ecto.UUID.generate()
 
     event =
@@ -93,7 +93,19 @@ defmodule AuditLog.WriteTest do
 
     assert event.id == id
 
-    assert_raise Ecto.ConstraintError, fn ->
+    assert {:error, changeset} =
+             AuditLog.record(
+               Repo,
+               "shareholder.reviewed_again",
+               context(),
+               subject(),
+               id: id
+             )
+
+    assert {"has already been taken", constraint: :unique, constraint_name: _name} =
+             changeset.errors[:id]
+
+    assert_raise Ecto.InvalidChangesetError, fn ->
       AuditLog.record!(
         Repo,
         "shareholder.reviewed_again",
@@ -104,46 +116,40 @@ defmodule AuditLog.WriteTest do
     end
   end
 
-  test "invalid structural options fail before PostgreSQL" do
-    assert_raise ArgumentError, ~r/metadata must be a JSON object/, fn ->
-      AuditLog.record!(
-        Repo,
-        "shareholder.reviewed",
-        context(),
-        subject(),
-        metadata: ["invalid"]
-      )
+  test "invalid structural values return stable errors before PostgreSQL" do
+    for {options, reason} <- [
+          {[metadata: ["invalid"]], :invalid_metadata},
+          {[metadata: %{nested: [{:invalid, :tuple}]}], :invalid_metadata},
+          {[id: "not-a-uuid"], :invalid_uuid},
+          {[occurred_at: DateTime.utc_now()], :unknown_options},
+          {[repo_opts: [on_conflict: :nothing]], :unknown_options},
+          {[repo_opts: %{}], :invalid_options},
+          {[repo_opts: [{:timeout, 1}, {:timeout, 2}]], :duplicate_options},
+          {[repo_opts: [{:timeout, 1} | :tail]], :invalid_options},
+          {%{}, :invalid_options},
+          {[{:metadata, %{}} | :tail], :invalid_options},
+          {[metadata: %{}, metadata: %{}], :duplicate_options}
+        ] do
+      assert {:error, %InvalidValueError{reason: ^reason}} =
+               AuditLog.record(Repo, "shareholder.reviewed", context(), subject(), options)
     end
 
-    assert_raise ArgumentError, ~r/id must be a valid UUID/, fn ->
-      AuditLog.record!(
-        Repo,
-        "shareholder.reviewed",
-        context(),
-        subject(),
-        id: "not-a-uuid"
-      )
-    end
+    secret = "highly-sensitive-invalid-uuid"
 
-    assert_raise ArgumentError, fn ->
-      AuditLog.record!(
-        Repo,
-        "shareholder.reviewed",
-        context(),
-        subject(),
-        occurred_at: DateTime.utc_now()
-      )
-    end
+    error =
+      assert_raise InvalidValueError, fn ->
+        AuditLog.record!(
+          Repo,
+          "shareholder.reviewed",
+          context(),
+          subject(),
+          id: secret
+        )
+      end
 
-    assert_raise ArgumentError, fn ->
-      AuditLog.record!(
-        Repo,
-        "shareholder.reviewed",
-        context(),
-        subject(),
-        repo_opts: [on_conflict: :nothing]
-      )
-    end
+    assert error.reason == :invalid_uuid
+    refute Exception.message(error) =~ secret
+    refute inspect(error) =~ secret
   end
 
   test "blank actions return normal changeset errors" do
@@ -229,7 +235,7 @@ defmodule AuditLog.WriteTest do
     second_actor = Actor.new!("service", "background-worker")
 
     second_context =
-      Context.new(second_actor, correlation_id: first_context.correlation_id)
+      Context.new!(second_actor, correlation_id: first_context.correlation_id)
 
     first =
       AuditLog.record!(
@@ -253,7 +259,7 @@ defmodule AuditLog.WriteTest do
   end
 
   defp context do
-    Context.new(Actor.new!("user", 42, label: "ada@example.com"))
+    Context.new!(Actor.new!("user", 42, label: "ada@example.com"))
   end
 
   defp subject do

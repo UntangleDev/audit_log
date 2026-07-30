@@ -11,7 +11,7 @@ defmodule AuditLog do
   transaction example.
   """
 
-  alias AuditLog.{Context, Event, Subject, Value}
+  alias AuditLog.{Context, Event, InvalidValueError, Subject, Value}
 
   @doc """
   Records an event and returns the repository's `insert/2` result.
@@ -27,42 +27,71 @@ defmodule AuditLog do
     * `:repo_opts` - keyword list containing `:timeout`, `:log`, or
       `:telemetry_options`
 
-  Structural option errors raise `ArgumentError`. Event validation and
-  database errors use the repository's normal return value.
+  Boundary errors return `{:error, %AuditLog.InvalidValueError{}}`. Event
+  validation and declared database constraints return an Ecto changeset.
   """
   @spec record(module(), String.t(), Context.t(), Subject.t(), keyword()) ::
-          {:ok, Event.t()} | {:error, Ecto.Changeset.t()}
-  def record(repo, action, %Context{} = context, %Subject{} = subject, opts \\ []) do
-    {changeset, repo_opts} = insert_args!(context, action, subject, opts)
-    repo.insert(changeset, repo_opts)
+          {:ok, Event.t()} | {:error, Ecto.Changeset.t() | InvalidValueError.t()}
+  def record(repo, action, context, subject, opts \\ []) do
+    with {:ok, {changeset, repo_opts}} <- insert_args(context, action, subject, opts) do
+      repo.insert(changeset, repo_opts)
+    end
   end
 
   @doc """
   Records an event and returns it.
 
-  Accepts the same options as `record/5`. Structural option errors raise
-  `ArgumentError`; validation and database errors raise the repository's normal
-  Ecto exception.
+  Accepts the same options as `record/5`. Boundary errors raise
+  `AuditLog.InvalidValueError`. Validation and database errors raise the
+  repository's normal Ecto exception.
   """
   @spec record!(module(), String.t(), Context.t(), Subject.t(), keyword()) :: Event.t()
-  def record!(repo, action, %Context{} = context, %Subject{} = subject, opts \\ []) do
-    {changeset, repo_opts} = insert_args!(context, action, subject, opts)
-    repo.insert!(changeset, repo_opts)
+  def record!(repo, action, context, subject, opts \\ []) do
+    case insert_args(context, action, subject, opts) do
+      {:ok, {changeset, repo_opts}} -> repo.insert!(changeset, repo_opts)
+      {:error, error} -> raise error
+    end
   end
 
-  defp insert_args!(context, action, subject, opts) do
-    opts = Keyword.validate!(opts, [:id, :reason, :metadata, :prefix, :repo_opts])
-    event_metadata = opts |> Keyword.get(:metadata, %{}) |> Value.metadata!()
-    context_metadata = Value.metadata!(context.metadata, :context_metadata)
-    repo_opts = opts |> Keyword.get(:repo_opts, []) |> repo_opts!()
+  defp insert_args(context, action, subject, opts) do
+    with {:ok, opts} <-
+           Value.options(opts, [:id, :reason, :metadata, :prefix, :repo_opts]),
+         {:ok, context} <- validate_context(context),
+         {:ok, subject} <- validate_subject(subject),
+         {:ok, event_metadata} <-
+           Value.metadata(Keyword.get(opts, :metadata, %{}), :metadata),
+         {:ok, reason} <- reason(Keyword.get(opts, :reason)),
+         {:ok, repo_opts} <-
+           Value.options(
+             Keyword.get(opts, :repo_opts, []),
+             [:timeout, :log, :telemetry_options],
+             :repo_opts
+           ),
+         {:ok, repo_opts} <- put_prefix(repo_opts, opts),
+         {:ok, attrs} <- event_attrs(context, action, subject, event_metadata, reason, opts) do
+      {:ok, {Event.changeset(%Event{}, attrs), repo_opts}}
+    end
+  end
 
-    repo_opts =
-      if Keyword.has_key?(opts, :prefix) do
-        Keyword.put(repo_opts, :prefix, opts[:prefix])
-      else
-        repo_opts
-      end
+  defp validate_context(%Context{} = context) do
+    Context.new(context.actor,
+      correlation_id: context.correlation_id,
+      causation_id: context.causation_id,
+      metadata: context.metadata
+    )
+  end
 
+  defp validate_context(_context),
+    do: {:error, InvalidValueError.new(:invalid_context, :context)}
+
+  defp validate_subject(%Subject{} = subject) do
+    Subject.new(subject.type, subject.id, version_at: subject.version_at)
+  end
+
+  defp validate_subject(_subject),
+    do: {:error, InvalidValueError.new(:invalid_subject, :subject)}
+
+  defp event_attrs(context, action, subject, event_metadata, reason, opts) do
     attrs = %{
       action: action,
       actor_type: context.actor.type,
@@ -71,38 +100,46 @@ defmodule AuditLog do
       subject_type: subject.type,
       subject_id: subject.id,
       subject_version_at: subject.version_at,
-      reason: normalize_reason(Keyword.get(opts, :reason)),
-      correlation_id: Value.uuid!(context.correlation_id, :correlation_id),
-      causation_id: optional_uuid!(context.causation_id, :causation_id),
-      metadata: Map.merge(context_metadata, event_metadata)
+      reason: reason,
+      correlation_id: context.correlation_id,
+      causation_id: context.causation_id,
+      metadata: Map.merge(context.metadata, event_metadata)
     }
 
-    attrs =
-      if Keyword.has_key?(opts, :id) do
-        Map.put(attrs, :id, Value.uuid!(opts[:id], :id))
-      else
-        attrs
-      end
-
-    {Event.changeset(%Event{}, attrs), repo_opts}
+    maybe_put_id(attrs, opts)
   end
 
-  defp repo_opts!(opts) when is_list(opts) do
-    Keyword.validate!(opts, [:timeout, :log, :telemetry_options])
+  defp maybe_put_id(attrs, opts) do
+    case Keyword.fetch(opts, :id) do
+      {:ok, id} ->
+        with {:ok, id} <- Value.uuid(id, :id) do
+          {:ok, Map.put(attrs, :id, id)}
+        end
+
+      :error ->
+        {:ok, attrs}
+    end
   end
 
-  defp repo_opts!(opts) do
-    raise ArgumentError, "repo_opts must be a keyword list, got: #{inspect(opts)}"
+  defp put_prefix(repo_opts, opts) do
+    case Keyword.fetch(opts, :prefix) do
+      {:ok, prefix} ->
+        with {:ok, prefix} <- Value.prefix(prefix) do
+          {:ok, Keyword.put(repo_opts, :prefix, prefix)}
+        end
+
+      :error ->
+        {:ok, repo_opts}
+    end
   end
 
-  defp normalize_reason(nil), do: nil
+  defp reason(nil), do: {:ok, nil}
 
-  defp normalize_reason(reason) when is_binary(reason) do
-    if String.trim(reason) == "", do: nil, else: reason
+  defp reason(reason) when is_binary(reason) do
+    {:ok, if(String.trim(reason) == "", do: nil, else: reason)}
   end
 
-  defp normalize_reason(reason), do: reason
-
-  defp optional_uuid!(nil, _field), do: nil
-  defp optional_uuid!(uuid, field), do: Value.uuid!(uuid, field)
+  defp reason(reason) do
+    Value.optional_string(reason, :reason)
+  end
 end

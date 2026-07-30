@@ -1,3 +1,4 @@
+# Owns SQL Sandbox checkout and the imports shared by database-backed tests.
 defmodule AuditLog.Test.DataCase do
   @moduledoc false
 

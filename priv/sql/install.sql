@@ -52,7 +52,7 @@ SET search_path = pg_catalog
 AS $function$
 BEGIN
   RAISE EXCEPTION
-    'audit_events is append-only; UPDATE and DELETE are not allowed'
+    'audit_events is append-only; UPDATE and DELETE are not allowed; insert a corrective event instead'
     USING ERRCODE = '55000';
 END
 $function$;
