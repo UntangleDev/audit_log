@@ -195,11 +195,13 @@ authoritative.
   block for whoever opens the file; `@doc` still reaches the call site through
   editor hover and `h` in IEx.
 
-Do not reference GitHub issues, pull requests, or discussions in source comments, moduledocs, guides, README files, or changelogs. Durable documentation must stand on its own.
+Do not reference GitHub issues, pull requests, discussions, or their URLs in
+source comments, moduledocs, guides, README files, or changelogs. Durable
+documentation must state the current invariant, failure mode, or design reason
+without depending on external discussion history.
 
-Remove references such as `(#173)`, `issue #110`, `since #199`, and GitHub issue or discussion URLs. Preserve useful context by stating the current invariant, failure mode, or design reason directly; do not replace references with vague phrases such as “after review” or “as discussed.”
-
-Links to standards, RFCs, CVEs, official documentation, and internal guide sections are allowed. Do not change behaviour while cleaning documentation, and do not open an issue to track the cleanup.
+Links to standards, RFCs, CVEs, official documentation, and internal guide
+sections are allowed.
 
 ### Restraint
 
