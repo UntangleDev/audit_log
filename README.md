@@ -17,42 +17,31 @@ from changesets or database writes.
 Write the domain change and its event in the same database transaction:
 
 ```elixir
-with {:ok, actor} <-
-       AuditLog.Actor.new("user", current_user.id,
-         label: current_user.email
-       ),
-     {:ok, context} <-
-       AuditLog.Context.new(actor,
-         correlation_id: request_id
-       ) do
-  Repo.transaction(fn ->
-    shareholder =
-      shareholder
-      |> Shareholder.changeset(%{address: corrected_address})
-      |> Repo.update!()
+actor = AuditLog.Actor.new!("user", current_user.id, label: current_user.email)
+context = AuditLog.Context.new!(actor)
 
-    with {:ok, subject} <-
-           AuditLog.Subject.from_schema(shareholder,
-             type: "shareholder"
-           ),
-         {:ok, _event} <-
-           AuditLog.record(
-             Repo,
-             "shareholder.address_corrected",
-             context,
-             subject,
-             reason: "Corrected from the signed source document",
-             metadata: %{fields: ["address"]}
-           ) do
-      shareholder
-    else
-      {:error, error} -> Repo.rollback(error)
-    end
-  end)
-end
+Repo.transaction(fn ->
+  shareholder =
+    shareholder
+    |> Shareholder.changeset(%{address: corrected_address})
+    |> Repo.update!()
+
+  subject = AuditLog.Subject.from_schema!(shareholder, type: "shareholder")
+
+  AuditLog.record!(
+    Repo,
+    "shareholder.address_corrected",
+    context,
+    subject,
+    reason: "Corrected from the signed source document"
+  )
+
+  shareholder
+end)
 ```
 
-The transaction commits or rolls back both writes. AuditLog does not start a
+Repo commits the update and audit event together. If any operation in the
+callback raises, Repo rolls back the transaction. AuditLog does not start a
 hidden transaction. AuditLog creates no audit event when an application path
 omits `record/5`.
 
