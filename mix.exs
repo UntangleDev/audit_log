@@ -2,7 +2,7 @@ defmodule AuditLog.MixProject do
   use Mix.Project
 
   @source_url "https://github.com/UntangleDev/audit_log"
-  @version "0.2.0"
+  @version "0.3.0"
 
   def project do
     [
@@ -59,7 +59,7 @@ defmodule AuditLog.MixProject do
   defp docs do
     [
       main: "readme",
-      source_ref: "v#{@version}",
+      source_ref: @version,
       source_url: @source_url,
       extras: [
         "README.md",

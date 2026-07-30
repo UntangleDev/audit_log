@@ -110,6 +110,16 @@ defmodule AuditLog.AppendOnlyTest do
     assert error.postgres.constraint == "audit_events_metadata_object"
   end
 
+  test "direct SQL cannot insert a padded action code" do
+    error =
+      assert_raise Postgrex.Error, fn ->
+        direct_insert!(action: "\trecord.created")
+      end
+
+    assert error.postgres.code == :check_violation
+    assert error.postgres.constraint == "audit_events_action_trimmed"
+  end
+
   defp insert_event! do
     AuditLog.record!(
       Repo,

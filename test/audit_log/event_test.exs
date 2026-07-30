@@ -32,13 +32,25 @@ defmodule AuditLog.EventTest do
   end
 
   test "metadata validation checks nested JSON values" do
-    valid = Event.changeset(%Event{}, %{metadata: %{nested: [%{"valid" => true}, nil]}})
+    valid = Event.changeset(%Event{}, %{metadata: %{nested: [%{valid: true}, nil]}})
     invalid = Event.changeset(%Event{}, %{metadata: %{nested: [{:invalid, :tuple}]}})
 
     assert errors_on(valid, :metadata) == []
+
+    assert Ecto.Changeset.get_change(valid, :metadata) == %{
+             "nested" => [%{"valid" => true}, nil]
+           }
+
     assert errors_on(invalid, :metadata) != []
     assert {_message, options} = invalid.errors[:metadata]
     assert options[:reason] == :invalid_metadata
+  end
+
+  test "action codes cannot start or end with whitespace" do
+    for action <- [" action.created", "action.created ", "\taction.created"] do
+      changeset = Event.changeset(%Event{}, %{action: action})
+      assert "must not start or end with whitespace" in errors_on(changeset, :action)
+    end
   end
 
   defp errors_on(changeset, field) do

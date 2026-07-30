@@ -99,8 +99,10 @@ defmodule AuditLog.Event do
       :subject_id,
       :reason
     ])
+    |> validate_action_boundary()
     |> validate_metadata_object()
     |> check_constraint(:action, name: :audit_events_action_not_blank)
+    |> check_constraint(:action, name: :audit_events_action_trimmed)
     |> check_constraint(:actor_type, name: :audit_events_actor_type_not_blank)
     |> check_constraint(:actor_id, name: :audit_events_actor_id_not_blank)
     |> check_constraint(:subject_type, name: :audit_events_subject_type_not_blank)
@@ -122,15 +124,34 @@ defmodule AuditLog.Event do
 
   defp not_blank_errors(_field, _value), do: []
 
-  defp validate_metadata_object(changeset) do
-    validate_change(changeset, :metadata, fn :metadata, value ->
-      case Value.metadata(value) do
-        {:ok, _metadata} ->
-          []
+  defp validate_action_boundary(changeset) do
+    validate_change(changeset, :action, fn :action, action ->
+      trimmed = String.trim(action)
 
-        {:error, error} ->
-          [metadata: {error.message, validation: :json_object, reason: error.reason}]
+      if trimmed != "" and trimmed != action do
+        [action: "must not start or end with whitespace"]
+      else
+        []
       end
     end)
+  end
+
+  defp validate_metadata_object(changeset) do
+    case fetch_change(changeset, :metadata) do
+      {:ok, value} ->
+        case Value.metadata(value) do
+          {:ok, metadata} ->
+            put_change(changeset, :metadata, metadata)
+
+          {:error, error} ->
+            add_error(changeset, :metadata, error.message,
+              validation: :json_object,
+              reason: error.reason
+            )
+        end
+
+      :error ->
+        changeset
+    end
   end
 end

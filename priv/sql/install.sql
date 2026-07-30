@@ -14,6 +14,8 @@ CREATE TABLE __TABLE__ (
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   CONSTRAINT audit_events_action_not_blank
     CHECK (btrim(action) <> ''),
+  CONSTRAINT audit_events_action_trimmed
+    CHECK (action !~ '^[[:space:]]|[[:space:]]$'),
   CONSTRAINT audit_events_actor_type_not_blank
     CHECK (btrim(actor_type) <> ''),
   CONSTRAINT audit_events_actor_id_not_blank

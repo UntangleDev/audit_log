@@ -2,11 +2,15 @@
 
 AuditLog follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.3.0
 
 - Add tagged-error actor, context, and subject constructors with bang siblings.
 - Return typed, redacted boundary errors for invalid options and values.
 - Validate complete JSON metadata before repository insertion.
+- Canonicalize returned metadata to the same JSON shape as reloaded events.
+- Read temporal boundaries from native `Postgrex.Range` values.
+- Merge child-context metadata over inherited metadata.
+- Reject action codes with surrounding whitespace.
 - Keep duplicate event IDs in the documented non-bang changeset contract.
 - Use one scalar query form for actor and subject timelines.
 - Guard destructive test setup with an exact database-name check.

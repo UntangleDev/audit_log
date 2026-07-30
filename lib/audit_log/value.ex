@@ -148,17 +148,24 @@ defmodule AuditLog.Value do
   def unwrap!({:ok, value}), do: value
   def unwrap!({:error, error}), do: raise(error)
 
-  # Jason returns most encoding failures, but unsupported map keys and improper
-  # lists can escape as these exceptions. Convert only those known input
-  # failures so callers always receive the documented metadata error.
+  # Strict encoding rejects keys that collapse to the same JSON string. Decoding
+  # the result gives callers the same primitive values and string keys they get
+  # after PostgreSQL returns jsonb through Jason.
   defp encode_metadata(value, field) do
     case Jason.encode(value, maps: :strict) do
-      {:ok, _json} -> {:ok, value}
+      {:ok, json} -> decode_metadata(json, field)
       {:error, _error} -> error(:invalid_metadata, field)
     end
   rescue
     Protocol.UndefinedError -> error(:invalid_metadata, field)
     FunctionClauseError -> error(:invalid_metadata, field)
+  end
+
+  defp decode_metadata(json, field) do
+    case Jason.decode(json) do
+      {:ok, metadata} -> {:ok, metadata}
+      {:error, _error} -> error(:invalid_metadata, field)
+    end
   end
 
   defp json_container_shape?(value) when is_map(value) and not is_struct(value) do

@@ -76,7 +76,7 @@ Add `audit_log` to `mix.exs`:
 ```elixir
 def deps do
   [
-    {:audit_log, "~> 0.2.0"}
+    {:audit_log, "~> 0.3.0"}
   ]
 end
 ```
@@ -112,7 +112,7 @@ AuditLog stores one append-only `audit_events` row for each event:
 
 | Value | Meaning |
 |---|---|
-| `action` | Stable, application-owned business code such as `invoice.sent` |
+| `action` | Stable, application-owned business code such as `invoice.sent`; surrounding whitespace is invalid |
 | `actor_type`, `actor_id` | Durable identity of the person or service responsible |
 | `actor_label` | Optional display-label snapshot |
 | `subject_type`, `subject_id` | Durable identity of the affected business object |
@@ -120,7 +120,7 @@ AuditLog stores one append-only `audit_events` row for each event:
 | `reason` | Optional operator prose explaining why the action occurred |
 | `correlation_id` | UUID shared by events in one request or business operation |
 | `causation_id` | UUID of the event that directly caused this event, when known |
-| `metadata` | Small JSON object containing application-owned facts |
+| `metadata` | Small, canonical JSON object containing application-owned facts |
 | `occurred_at` | PostgreSQL transaction start time |
 
 AuditLog stores actor and subject identifiers as text, without foreign keys.
@@ -185,6 +185,9 @@ performs the new action:
   )
 ```
 
+Child metadata shallowly overrides parent metadata. Build a new context instead
+when follow-up work must discard the parent metadata.
+
 Event metadata shallowly overrides context metadata:
 
 ```elixir
@@ -199,6 +202,11 @@ AuditLog.record(
 )
 ```
 
+AuditLog encodes and decodes metadata with Jason before storing it. Returned
+maps therefore contain string keys and JSON primitive values, including in
+nested objects. This canonical form matches metadata reloaded from PostgreSQL
+under the default JSON configuration.
+
 AuditLog does not enforce a metadata size limit. The application must set and
 enforce that limit. Do not store complete records, secrets, access tokens,
 request bodies, or unbounded payloads.
@@ -206,6 +214,10 @@ request bodies, or unbounded payloads.
 `reason` is optional operator prose. AuditLog preserves a non-empty reason
 verbatim and converts an empty or whitespace-only reason to `nil`. Application
 logic should use `action`; it should never parse `reason`.
+
+Action codes must be strings. AuditLog rejects blank action codes and action
+codes with surrounding whitespace. It does not silently trim or convert an
+invalid code.
 
 ## Transactions and Ecto.Multi
 

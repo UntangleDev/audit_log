@@ -30,7 +30,7 @@ defmodule AuditLog.Context do
     * `:correlation_id` - UUID for the request or business operation; generated
       when omitted
     * `:causation_id` - optional UUID of the event that caused later work
-    * `:metadata` - JSON-object map inherited by events
+    * `:metadata` - JSON-object map canonicalized and inherited by events
   """
   @spec new(Actor.t(), keyword()) ::
           {:ok, t()} | {:error, AuditLog.InvalidValueError.t()}
@@ -73,8 +73,9 @@ defmodule AuditLog.Context do
   Validates and creates a context for follow-up work.
 
   `child/4` retains the parent correlation ID, assigns the supplied actor, and
-  accepts an event struct or UUID as `causing_event`. It inherits the parent
-  metadata unless the caller supplies `:metadata`.
+  accepts an event struct or UUID as `causing_event`. Child metadata shallowly
+  overrides parent metadata. Build a new context when follow-up work must
+  discard the parent metadata.
 
   This function does not mutate the parent context.
   """
@@ -93,13 +94,13 @@ defmodule AuditLog.Context do
          {:ok, actor} <- Actor.new(actor.type, actor.id, label: actor.label),
          {:ok, causation_id} <- causing_event_id(causing_event),
          {:ok, metadata} <-
-           Value.metadata(Keyword.get(opts, :metadata, parent.metadata)) do
+           Value.metadata(Keyword.get(opts, :metadata, %{})) do
       {:ok,
        %__MODULE__{
          actor: actor,
          correlation_id: parent.correlation_id,
          causation_id: causation_id,
-         metadata: metadata
+         metadata: Map.merge(parent.metadata, metadata)
        }}
     end
   end

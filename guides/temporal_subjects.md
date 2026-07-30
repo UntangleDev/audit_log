@@ -5,9 +5,10 @@ stores the actor and intent behind a business action. Keep those facts separate
 and link an event to one exact row version.
 
 AuditLog has no compile-time dependency on a temporal-table package. A
-compatible Ecto schema has a `sys_period` field whose loaded value matches
-`%{from: %DateTime{}}`. `AuditLog.Subject.from_schema/2` copies that `from`
-boundary into the event's `subject_version_at`.
+compatible Ecto schema has a `sys_period` field containing a DateTime lower
+boundary. `AuditLog.Subject.from_schema/2` reads that boundary from a
+structurally compatible `%{from: %DateTime{}}` map or a native
+`%Postgrex.Range{lower: %DateTime{}}`.
 
 ## Insert
 

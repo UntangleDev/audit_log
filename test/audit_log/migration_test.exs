@@ -10,6 +10,8 @@ defmodule AuditLog.MigrationTest do
 
     assert sql =~ ~s(CREATE TABLE "audit"."audit_events")
     assert sql =~ "occurred_at timestamptz NOT NULL DEFAULT transaction_timestamp()"
+    assert sql =~ "CONSTRAINT audit_events_action_trimmed"
+    assert sql =~ "action !~ '^[[:space:]]|[[:space:]]$'"
     assert sql =~ "jsonb_typeof(metadata) = 'object'"
     assert sql =~ ~s|CREATE FUNCTION "audit"."audit_log_prevent_mutation"()|
     assert sql =~ "USING ERRCODE = '55000'"

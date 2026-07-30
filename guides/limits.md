@@ -43,6 +43,11 @@ size limit. The application must set and enforce that limit and store only
 queryable facts. Do not store complete row images, credentials, access tokens,
 or unbounded payloads.
 
+AuditLog canonicalizes metadata through JSON before insertion. Returned
+metadata therefore uses string keys and JSON primitive values. Application code
+must not rely on atom keys or Elixir-specific nested values surviving the
+boundary.
+
 ## Index maintenance adds write and storage cost
 
 Every insert updates the indexes created by `AuditLog.Migration` and consumes

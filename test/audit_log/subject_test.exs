@@ -66,6 +66,21 @@ defmodule AuditLog.SubjectTest do
     assert Subject.from_schema!(schema).version_at == @version_at
   end
 
+  test "extracts the lower boundary from a Postgrex range" do
+    range = %Postgrex.Range{
+      lower: @version_at,
+      upper: :unbound,
+      lower_inclusive: true,
+      upper_inclusive: false
+    }
+
+    schema =
+      %IntegerSchema{id: 42, sys_period: range}
+      |> Ecto.put_meta(state: :loaded)
+
+    assert Subject.from_schema!(schema).version_at == @version_at
+  end
+
   test "rejects a present but broken temporal period" do
     schema =
       %IntegerSchema{id: 42, sys_period: %{lower: @version_at}}

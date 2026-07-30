@@ -115,8 +115,8 @@ defmodule AuditLog.InvalidValueError do
 
   defp message(:invalid_sys_period, _field),
     do:
-      "schema sys_period must contain a DateTime :from boundary; " <>
-        "load a compatible period or supply :version_at"
+      "schema sys_period must contain a DateTime lower boundary; " <>
+        "load a compatible map or Postgrex range, or supply :version_at"
 
   defp message(:unpersisted_event, _field),
     do: "causing event has no ID; persist the event or supply its UUID"

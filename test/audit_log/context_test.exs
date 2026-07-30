@@ -11,7 +11,7 @@ defmodule AuditLog.ContextTest do
     assert context.metadata == %{}
   end
 
-  test "preserves supplied UUIDs and metadata" do
+  test "preserves supplied UUIDs and canonicalizes metadata" do
     correlation_id = Ecto.UUID.generate()
     causation_id = Ecto.UUID.generate()
 
@@ -24,7 +24,7 @@ defmodule AuditLog.ContextTest do
 
     assert context.correlation_id == correlation_id
     assert context.causation_id == causation_id
-    assert context.metadata == %{tenant: "acme"}
+    assert context.metadata == %{"tenant" => "acme"}
   end
 
   test "child preserves correlation, uses its explicit actor, and records causation" do
@@ -50,6 +50,27 @@ defmodule AuditLog.ContextTest do
     assert {:ok, child} = Context.child(parent, Actor.new!("service", "worker"), event)
 
     assert child.causation_id == event.id
+  end
+
+  test "child metadata shallowly overrides inherited metadata" do
+    parent =
+      Context.new!(Actor.new!("user", 1),
+        metadata: %{tenant: "acme", step: "request"}
+      )
+
+    assert {:ok, child} =
+             Context.child(
+               parent,
+               Actor.new!("service", "worker"),
+               Ecto.UUID.generate(),
+               metadata: %{step: "sync", attempt: 1}
+             )
+
+    assert child.metadata == %{
+             "tenant" => "acme",
+             "step" => "sync",
+             "attempt" => 1
+           }
   end
 
   test "context remains ordinary immutable data across tasks" do
@@ -81,8 +102,8 @@ defmodule AuditLog.ContextTest do
     assert {:error, %InvalidValueError{reason: :invalid_metadata}} =
              Context.new(actor, metadata: %{:duplicate => 1, "duplicate" => 2})
 
-    assert {:ok, %Context{metadata: %{nested: [%{"valid" => true}, nil]}}} =
-             Context.new(actor, metadata: %{nested: [%{"valid" => true}, nil]})
+    assert {:ok, %Context{metadata: %{"nested" => [%{"valid" => true}, nil]}}} =
+             Context.new(actor, metadata: %{nested: [%{valid: true}, nil]})
   end
 
   test "rejects malformed option containers without function-clause errors" do

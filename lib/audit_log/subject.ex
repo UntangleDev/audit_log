@@ -65,9 +65,9 @@ defmodule AuditLog.Subject do
   The schema must have one non-nil primary key. `from_schema/2` uses the schema
   source as the subject type unless the caller supplies `:type`.
 
-  If the caller omits `:version_at`, `from_schema/2` reads a structurally
-  compatible `sys_period.from` without depending on a temporal-table package.
-  An explicit `:version_at` takes precedence.
+  If the caller omits `:version_at`, `from_schema/2` reads either a structurally
+  compatible `sys_period.from` or a `Postgrex.Range` lower boundary. An explicit
+  `:version_at` takes precedence.
   """
   @spec from_schema(Ecto.Schema.t(), keyword()) ::
           {:ok, t()} | {:error, AuditLog.InvalidValueError.t()}
@@ -200,6 +200,9 @@ defmodule AuditLog.Subject do
 
         %{from: %DateTime{} = from} ->
           {:ok, from}
+
+        %Postgrex.Range{lower: %DateTime{} = lower} ->
+          {:ok, lower}
 
         _period ->
           {:error, AuditLog.InvalidValueError.new(:invalid_sys_period, :subject_version_at)}

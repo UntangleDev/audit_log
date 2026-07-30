@@ -41,15 +41,40 @@ defmodule AuditLog.WriteTest do
              correlation_id: correlation_id,
              causation_id: causation_id,
              metadata: %{
-               tenant: "acme",
-               source: "operator",
-               fields: ["address"]
+               "tenant" => "acme",
+               "source" => "operator",
+               "fields" => ["address"]
              }
            } = event
 
     assert {:ok, ^id} = Ecto.UUID.cast(id)
     assert correlation_id == context.correlation_id
     assert causation_id == context.causation_id
+  end
+
+  test "returned and reloaded events have identical canonical metadata" do
+    event =
+      AuditLog.record!(
+        Repo,
+        "shareholder.reviewed",
+        context(),
+        subject(),
+        metadata: %{
+          stage: :review,
+          nested: [%{at: @version_at, approved: true}]
+        }
+      )
+
+    reloaded = Repo.get!(Event, event.id)
+
+    assert event.metadata == reloaded.metadata
+
+    assert event.metadata == %{
+             "stage" => "review",
+             "nested" => [
+               %{"at" => DateTime.to_iso8601(@version_at), "approved" => true}
+             ]
+           }
   end
 
   test "whitespace-only reason becomes nil" do
@@ -152,9 +177,18 @@ defmodule AuditLog.WriteTest do
     refute inspect(error) =~ secret
   end
 
-  test "blank actions return normal changeset errors" do
+  test "blank and padded actions return normal changeset errors" do
+    for action <- [" ", " shareholder.reviewed", "shareholder.reviewed "] do
+      assert {:error, changeset} =
+               AuditLog.record(Repo, action, context(), subject())
+
+      assert {_message, _opts} = changeset.errors[:action]
+    end
+  end
+
+  test "non-string action codes return normal changeset errors" do
     assert {:error, changeset} =
-             AuditLog.record(Repo, " ", context(), subject())
+             AuditLog.record(Repo, :shareholder_reviewed, context(), subject())
 
     assert {_message, _opts} = changeset.errors[:action]
   end
