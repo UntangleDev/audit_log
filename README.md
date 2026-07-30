@@ -65,7 +65,7 @@ Add `audit_log` to `mix.exs`:
 ```elixir
 def deps do
   [
-    {:audit_log, "~> 0.3.0"}
+    {:audit_log, "~> 0.3.1"}
   ]
 end
 ```

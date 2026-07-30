@@ -2,6 +2,11 @@
 
 AuditLog follows [Semantic Versioning](https://semver.org/).
 
+## 0.3.1
+
+- Simplify the introductory transaction example and state Repo's rollback
+  behaviour.
+
 ## 0.3.0
 
 - Add tagged-error actor, context, and subject constructors with bang siblings.
