@@ -76,17 +76,21 @@ defmodule AuditLog.Value do
   end
 
   @spec datetime(term(), atom()) ::
-          {:ok, DateTime.t() | nil} | {:error, InvalidValueError.t()}
-  def datetime(nil, _field), do: {:ok, nil}
+          {:ok, DateTime.t()} | {:error, InvalidValueError.t()}
   def datetime(%DateTime{} = value, _field), do: {:ok, value}
   def datetime(_value, field), do: error(:invalid_datetime, field)
 
-  @spec datetime!(term(), atom()) :: DateTime.t() | nil
+  @spec datetime!(term(), atom()) :: DateTime.t()
   def datetime!(value, field) do
     value
     |> datetime(field)
     |> unwrap!()
   end
+
+  @spec optional_datetime(term(), atom()) ::
+          {:ok, DateTime.t() | nil} | {:error, InvalidValueError.t()}
+  def optional_datetime(nil, _field), do: {:ok, nil}
+  def optional_datetime(value, field), do: datetime(value, field)
 
   @spec prefix(term(), atom()) ::
           {:ok, String.t() | nil} | {:error, InvalidValueError.t()}

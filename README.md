@@ -65,7 +65,7 @@ Add `audit_log` to `mix.exs`:
 ```elixir
 def deps do
   [
-    {:audit_log, "~> 0.3.1"}
+    {:audit_log, "~> 0.3.2"}
   ]
 end
 ```
@@ -318,6 +318,9 @@ otherwise administer the data.
 Read [Limits and operations](guides/limits.md) before deploying AuditLog.
 
 ## Project
+
+Run the [database benchmark](guides/benchmarks.md) to measure AuditLog against
+the PostgreSQL and hardware used by an application.
 
 See the [changelog](CHANGELOG.md) for releases and the [roadmap](ROADMAP.md) for
 planned companion packages.

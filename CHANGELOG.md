@@ -2,6 +2,13 @@
 
 AuditLog follows [Semantic Versioning](https://semver.org/).
 
+## 0.3.2
+
+- Add repeatable PostgreSQL write benchmarks with recorded environments and
+  machine-readable reference results.
+- Make time-window queries identify a missing or invalid boundary through
+  `AuditLog.InvalidValueError`.
+
 ## 0.3.1
 
 - Simplify the introductory transaction example and state Repo's rollback

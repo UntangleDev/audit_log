@@ -90,12 +90,13 @@ defmodule AuditLog.SubjectTest do
              Subject.from_schema(schema)
   end
 
-  test "an explicit version takes precedence over a broken temporal period" do
+  test "an explicit version, including nil, takes precedence over a broken temporal period" do
     schema =
       %IntegerSchema{id: 42, sys_period: %{lower: "broken"}}
       |> Ecto.put_meta(state: :loaded)
 
     assert Subject.from_schema!(schema, version_at: @version_at).version_at == @version_at
+    assert Subject.from_schema!(schema, version_at: nil).version_at == nil
   end
 
   test "casts stored text IDs through integer, UUID, and string primary keys" do

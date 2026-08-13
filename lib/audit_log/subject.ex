@@ -36,7 +36,7 @@ defmodule AuditLog.Subject do
          {:ok, type} <- Value.required_string(type, :subject_type),
          {:ok, id} <- Value.required_string(id, :subject_id),
          {:ok, version_at} <-
-           Value.datetime(Keyword.get(opts, :version_at), :subject_version_at) do
+           Value.optional_datetime(Keyword.get(opts, :version_at), :subject_version_at) do
       {:ok,
        %__MODULE__{
          type: type,
@@ -186,7 +186,7 @@ defmodule AuditLog.Subject do
 
   defp version_at(schema, struct, opts) do
     if Keyword.has_key?(opts, :version_at) do
-      Value.datetime(Keyword.fetch!(opts, :version_at), :subject_version_at)
+      Value.optional_datetime(Keyword.fetch!(opts, :version_at), :subject_version_at)
     else
       version_from_schema(schema, struct)
     end

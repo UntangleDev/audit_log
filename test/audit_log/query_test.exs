@@ -120,6 +120,23 @@ defmodule AuditLog.QueryTest do
     assert error.reason == :invalid_time_window
   end
 
+  test "between rejects invalid boundaries with the responsible field" do
+    for {from, to, field} <- [
+          {nil, @to, :from},
+          {"not-a-datetime", @to, :from},
+          {@from, nil, :to},
+          {@from, "not-a-datetime", :to}
+        ] do
+      error =
+        assert_raise InvalidValueError, fn ->
+          Query.between(from, to)
+        end
+
+      assert error.reason == :invalid_datetime
+      assert error.field == field
+    end
+  end
+
   test "rejects malformed, duplicate, and unknown options intentionally" do
     for options <- [%{}, [{:order, :asc}, {:order, :desc}], [{:order, :asc} | :tail]] do
       assert_raise InvalidValueError, fn ->

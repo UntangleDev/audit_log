@@ -2,7 +2,7 @@ defmodule AuditLog.MixProject do
   use Mix.Project
 
   @source_url "https://github.com/UntangleDev/audit_log"
-  @version "0.3.1"
+  @version "0.3.2"
 
   def project do
     [
@@ -32,6 +32,7 @@ defmodule AuditLog.MixProject do
       {:ecto_sql, ">= 3.11.0 and < 3.15.0"},
       {:postgrex, ">= 0.19.0 and < 1.0.0"},
       {:jason, "~> 1.4"},
+      {:benchee, "~> 1.5", only: :dev},
       {:ex_doc, "~> 0.38", only: :dev, runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
@@ -52,7 +53,7 @@ defmodule AuditLog.MixProject do
         "HexDocs" => "https://hexdocs.pm/audit_log"
       },
       files:
-        ~w(lib priv/sql guides mix.exs README.md CHANGELOG.md ROADMAP.md LICENSE .formatter.exs)
+        ~w(lib priv/sql guides bench mix.exs README.md CHANGELOG.md ROADMAP.md LICENSE .formatter.exs)
     ]
   end
 
@@ -63,6 +64,7 @@ defmodule AuditLog.MixProject do
       source_url: @source_url,
       extras: [
         "README.md",
+        "guides/benchmarks.md",
         "guides/temporal_subjects.md",
         "guides/limits.md",
         "CHANGELOG.md",

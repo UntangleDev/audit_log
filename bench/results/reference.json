@@ -1,0 +1,236 @@
+{
+  "benchmark": "audit_log_write",
+  "comparison": {
+    "median_order_consistent": false,
+    "median_orders": [
+      [
+        "minimal_event",
+        "ecto_baseline",
+        "metadata_event"
+      ],
+      [
+        "minimal_event",
+        "ecto_baseline",
+        "metadata_event"
+      ],
+      [
+        "ecto_baseline",
+        "minimal_event",
+        "metadata_event"
+      ]
+    ],
+    "median_spread_within_limit": false,
+    "relative_median_comparison_available": false
+  },
+  "conditions": {
+    "load_average_1m_at_end": 11.65,
+    "load_average_1m_at_start": 6.51,
+    "load_average_per_core_at_start": 0.406875
+  },
+  "configuration": {
+    "exclude_outliers": false,
+    "maximum_load_average_per_core": 0.5,
+    "maximum_median_spread_percent": 20.0,
+    "measurement_seconds": 20,
+    "memory_measurement_seconds": 0,
+    "mode": "reference",
+    "parallel": 1,
+    "percentiles": [
+      50,
+      99
+    ],
+    "pre_check": true,
+    "reduction_measurement_seconds": 0,
+    "scenario_orders": [
+      [
+        "ecto_baseline",
+        "minimal_event",
+        "metadata_event"
+      ],
+      [
+        "minimal_event",
+        "metadata_event",
+        "ecto_baseline"
+      ],
+      [
+        "metadata_event",
+        "ecto_baseline",
+        "minimal_event"
+      ]
+    ],
+    "warmup_seconds": 5
+  },
+  "environment": {
+    "available_cores": 16,
+    "available_memory": "128 GB",
+    "benchee": "1.5.1",
+    "cpu": "Apple M3 Max",
+    "elixir": "1.20.2",
+    "erlang": "28.5.0.3",
+    "jit_enabled": true,
+    "operating_system": "macOS",
+    "postgresql": {
+      "endpoint": {
+        "host": "localhost",
+        "port": 55432,
+        "scheme": "postgresql"
+      },
+      "fsync": "on",
+      "full_page_writes": "on",
+      "name": "audit_log_benchmark",
+      "server_version": "16.14",
+      "shared_buffers": "128MB",
+      "synchronous_commit": "on"
+    },
+    "repository_connections": 1,
+    "storage": "OrbStack Docker volume on local host; host storage medium not recorded"
+  },
+  "format_version": 1,
+  "recorded_at": "2026-07-31T17:05:34Z",
+  "scenarios": {
+    "ecto_baseline": {
+      "runs": [
+        {
+          "average_ns": 1008570.8985009842,
+          "deviation_percent": 187.88922560618732,
+          "median_ns": 732209.0,
+          "p99_ns": 3250286.6200000015,
+          "position": 1,
+          "round": 1,
+          "sample_size": 19813
+        },
+        {
+          "average_ns": 935448.6020881127,
+          "deviation_percent": 194.95144065166204,
+          "median_ns": 812504.0,
+          "p99_ns": 2958521.6000000015,
+          "position": 3,
+          "round": 2,
+          "sample_size": 21359
+        },
+        {
+          "average_ns": 829811.0073101844,
+          "deviation_percent": 67.27000744336445,
+          "median_ns": 754295.0,
+          "p99_ns": 2438284.909999999,
+          "position": 2,
+          "round": 3,
+          "sample_size": 24076
+        }
+      ],
+      "summary": {
+        "median_of_medians_ns": 754295.0,
+        "median_of_p99s_ns": 2958521.6000000015,
+        "median_range_ns": [
+          732209.0,
+          812504.0
+        ],
+        "median_spread_percent": 10.966131254873957,
+        "p99_range_ns": [
+          2438284.909999999,
+          3250286.6200000015
+        ]
+      },
+      "supported_application_path": false,
+      "title": "Ecto insert baseline"
+    },
+    "metadata_event": {
+      "runs": [
+        {
+          "average_ns": 2631868.0573910754,
+          "deviation_percent": 325.51069308499893,
+          "median_ns": 2.487e6,
+          "p99_ns": 5106626.66,
+          "position": 3,
+          "round": 1,
+          "sample_size": 7597
+        },
+        {
+          "average_ns": 5404789.4017301975,
+          "deviation_percent": 309.98787857526946,
+          "median_ns": 1926133.0,
+          "p99_ns": 93452919.0,
+          "position": 2,
+          "round": 2,
+          "sample_size": 3699
+        },
+        {
+          "average_ns": 1777597.640213523,
+          "deviation_percent": 253.43633907556483,
+          "median_ns": 899087.5,
+          "p99_ns": 12471299.190000007,
+          "position": 1,
+          "round": 3,
+          "sample_size": 11240
+        }
+      ],
+      "summary": {
+        "median_of_medians_ns": 1926133.0,
+        "median_of_p99s_ns": 12471299.190000007,
+        "median_range_ns": [
+          899087.5,
+          2.487e6
+        ],
+        "median_spread_percent": 176.6137889804941,
+        "p99_range_ns": [
+          5106626.66,
+          93452919.0
+        ]
+      },
+      "supported_application_path": true,
+      "title": "AuditLog.record!/5, metadata event"
+    },
+    "minimal_event": {
+      "runs": [
+        {
+          "average_ns": 861512.1301780249,
+          "deviation_percent": 243.74531783715142,
+          "median_ns": 6.825e5,
+          "p99_ns": 3843917.0,
+          "position": 2,
+          "round": 1,
+          "sample_size": 23199
+        },
+        {
+          "average_ns": 1436497.4451464675,
+          "deviation_percent": 326.8654934256577,
+          "median_ns": 782043.0,
+          "p99_ns": 9060697.069999853,
+          "position": 1,
+          "round": 2,
+          "sample_size": 13928
+        },
+        {
+          "average_ns": 981246.3777384812,
+          "deviation_percent": 101.58077687352171,
+          "median_ns": 846858.0,
+          "p99_ns": 2926898.499999999,
+          "position": 3,
+          "round": 3,
+          "sample_size": 20358
+        }
+      ],
+      "summary": {
+        "median_of_medians_ns": 782043.0,
+        "median_of_p99s_ns": 3843917.0,
+        "median_range_ns": [
+          6.825e5,
+          846858.0
+        ],
+        "median_spread_percent": 24.081758241758244,
+        "p99_range_ns": [
+          2926898.499999999,
+          9060697.069999853
+        ]
+      },
+      "supported_application_path": true,
+      "title": "AuditLog.record!/5, minimal event"
+    }
+  },
+  "source": {
+    "audit_log_version": "0.3.1",
+    "git_dirty": true,
+    "git_revision": "5a85a446a506fed1d9b54c3de7ab5c895fcd8cc6",
+    "source_sha256": "6b6b94709157abf8409d3fc3451ce85b9e93765a45f61fc5a852515200b6eec6"
+  }
+}
